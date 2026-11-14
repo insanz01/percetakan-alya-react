@@ -13,6 +13,7 @@ import {
     Plus,
     ChevronRight,
     Landmark,
+    Wallet,
     Copy,
     Upload,
     FileText,
@@ -44,6 +45,12 @@ function getItemDisplay(item: CartItem) {
 const BANK_ACCOUNT = { bank: 'BCA', accountNumber: '8600908473', accountName: 'Rudyanto SH' };
 
 type CheckoutStep = 'address' | 'shipping' | 'payment' | 'review';
+type PaymentMethod = 'transfer' | 'cod';
+
+const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+    transfer: 'Transfer Bank Manual',
+    cod: 'Bayar di Tempat',
+};
 
 export default function Checkout() {
     const navigate = useNavigate();
@@ -59,6 +66,7 @@ export default function Checkout() {
     const [selectedAddress, setSelectedAddress] = useState<ShippingAddress | null>(null);
     const [shippingOptions, setShippingOptions] = useState<ShippingOption[]>([]);
     const [selectedShipping, setSelectedShipping] = useState<ShippingOption | null>(null);
+    const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('transfer');
     const [paymentProofId, setPaymentProofId] = useState<string | null>(null);
     const [paymentProofPreview, setPaymentProofPreview] = useState<string | null>(null);
     const [isUploadingProof, setIsUploadingProof] = useState(false);
@@ -201,7 +209,7 @@ export default function Checkout() {
             return;
         }
 
-        if (!selectedAddress || !selectedShipping || !paymentProofId) {
+        if (!selectedAddress || !selectedShipping || (paymentMethod === 'transfer' && !paymentProofId)) {
             addToast({
                 type: 'error',
                 title: 'Data Tidak Lengkap',
@@ -215,8 +223,8 @@ export default function Checkout() {
             const orderData = {
                 alamat_pengiriman_id: selectedAddress.id,
                 metode_pengiriman_id: selectedShipping.id,
-                metode_pembayaran: 'bank_transfer',
-                bukti_transfer_file_id: paymentProofId,
+                metode_pembayaran: PAYMENT_METHOD_LABELS[paymentMethod],
+                bukti_transfer_file_id: paymentMethod === 'transfer' ? (paymentProofId ?? undefined) : undefined,
                 kode_promo: promoApplied ? promoCode : undefined,
                 catatan: notes,
                 items: cartItems.map(item => {
@@ -274,7 +282,7 @@ export default function Checkout() {
         switch (currentStep) {
             case 'address': return !!selectedAddress;
             case 'shipping': return !!selectedShipping;
-            case 'payment': return !!paymentProofId;
+            case 'payment': return paymentMethod === 'cod' || !!paymentProofId;
             case 'review': return true;
             default: return false;
         }
@@ -444,7 +452,23 @@ export default function Checkout() {
                             <div className="checkout-section">
                                 <h2><CreditCard size={24} /> Metode Pembayaran</h2>
 
-                                <div className="payment-card selected">
+                                <div
+                                    className={`payment-card ${paymentMethod === 'cod' ? 'selected' : ''}`}
+                                    onClick={() => setPaymentMethod('cod')}
+                                >
+                                    <div className="payment-radio"><div className="radio-dot"></div></div>
+                                    <div className="payment-icon"><Wallet size={24} /></div>
+                                    <div className="payment-content">
+                                        <div className="payment-name">Bayar di Tempat</div>
+                                        <div className="payment-desc">Bayar tunai saat pesanan diambil atau diantar</div>
+                                    </div>
+                                </div>
+
+                                <div
+                                    className={`payment-card ${paymentMethod === 'transfer' ? 'selected' : ''}`}
+                                    onClick={() => setPaymentMethod('transfer')}
+                                >
+                                    <div className="payment-radio"><div className="radio-dot"></div></div>
                                     <div className="payment-icon"><Landmark size={24} /></div>
                                     <div className="payment-content">
                                         <div className="payment-name">Transfer Bank Manual</div>
@@ -452,63 +476,71 @@ export default function Checkout() {
                                     </div>
                                 </div>
 
-                                <div className="bank-account-card">
-                                    <div className="bank-account-bank">{BANK_ACCOUNT.bank}</div>
-                                    <div className="bank-account-number">
-                                        {BANK_ACCOUNT.accountNumber}
-                                        <button
-                                            type="button"
-                                            className="copy-btn"
-                                            onClick={() => {
-                                                navigator.clipboard.writeText(BANK_ACCOUNT.accountNumber);
-                                                addToast({ type: 'success', title: 'Disalin!', message: 'Nomor rekening disalin' });
-                                            }}
-                                        >
-                                            <Copy size={16} />
-                                        </button>
+                                {paymentMethod === 'cod' ? (
+                                    <div className="bank-account-card">
+                                        Admin kami akan menghubungi Anda untuk konfirmasi jadwal pengambilan/pengiriman dan pembayaran tunai.
                                     </div>
-                                    <div className="bank-account-name">a.n. {BANK_ACCOUNT.accountName}</div>
-                                </div>
-
-                                <div className="proof-upload-section">
-                                    <h3>Unggah Bukti Transfer</h3>
-                                    {paymentProofId ? (
-                                        <div className="proof-preview">
-                                            {paymentProofPreview ? (
-                                                <img src={paymentProofPreview} alt="Bukti transfer" />
-                                            ) : (
-                                                <div className="proof-file-placeholder">
-                                                    <FileText size={32} />
-                                                    <span>Bukti terunggah</span>
-                                                </div>
-                                            )}
-                                            <button type="button" className="btn btn-outline proof-remove-btn" onClick={removePaymentProof}>
-                                                <X size={16} /> Hapus
-                                            </button>
+                                ) : (
+                                    <>
+                                        <div className="bank-account-card">
+                                            <div className="bank-account-bank">{BANK_ACCOUNT.bank}</div>
+                                            <div className="bank-account-number">
+                                                {BANK_ACCOUNT.accountNumber}
+                                                <button
+                                                    type="button"
+                                                    className="copy-btn"
+                                                    onClick={() => {
+                                                        navigator.clipboard.writeText(BANK_ACCOUNT.accountNumber);
+                                                        addToast({ type: 'success', title: 'Disalin!', message: 'Nomor rekening disalin' });
+                                                    }}
+                                                >
+                                                    <Copy size={16} />
+                                                </button>
+                                            </div>
+                                            <div className="bank-account-name">a.n. {BANK_ACCOUNT.accountName}</div>
                                         </div>
-                                    ) : (
-                                        <label className="proof-upload-dropzone">
-                                            <input
-                                                type="file"
-                                                accept="image/jpeg,image/png,application/pdf"
-                                                onChange={handleProofFileChange}
-                                                disabled={isUploadingProof}
-                                            />
-                                            {isUploadingProof ? (
-                                                <>
-                                                    <Loader2 className="spinner" size={28} />
-                                                    <span>Mengunggah...</span>
-                                                </>
+
+                                        <div className="proof-upload-section">
+                                            <h3>Unggah Bukti Transfer</h3>
+                                            {paymentProofId ? (
+                                                <div className="proof-preview">
+                                                    {paymentProofPreview ? (
+                                                        <img src={paymentProofPreview} alt="Bukti transfer" />
+                                                    ) : (
+                                                        <div className="proof-file-placeholder">
+                                                            <FileText size={32} />
+                                                            <span>Bukti terunggah</span>
+                                                        </div>
+                                                    )}
+                                                    <button type="button" className="btn btn-outline proof-remove-btn" onClick={removePaymentProof}>
+                                                        <X size={16} /> Hapus
+                                                    </button>
+                                                </div>
                                             ) : (
-                                                <>
-                                                    <Upload size={28} />
-                                                    <span>Klik untuk pilih screenshot/foto bukti transfer</span>
-                                                    <span className="proof-upload-hint">JPG, PNG, atau PDF, maks 5 MB</span>
-                                                </>
+                                                <label className="proof-upload-dropzone">
+                                                    <input
+                                                        type="file"
+                                                        accept="image/jpeg,image/png,application/pdf"
+                                                        onChange={handleProofFileChange}
+                                                        disabled={isUploadingProof}
+                                                    />
+                                                    {isUploadingProof ? (
+                                                        <>
+                                                            <Loader2 className="spinner" size={28} />
+                                                            <span>Mengunggah...</span>
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <Upload size={28} />
+                                                            <span>Klik untuk pilih screenshot/foto bukti transfer</span>
+                                                            <span className="proof-upload-hint">JPG, PNG, atau PDF, maks 5 MB</span>
+                                                        </>
+                                                    )}
+                                                </label>
                                             )}
-                                        </label>
-                                    )}
-                                </div>
+                                        </div>
+                                    </>
+                                )}
                             </div>
                         )}
 
@@ -548,6 +580,16 @@ export default function Checkout() {
                                         <div>
                                             <strong>{selectedShipping?.provider} - {selectedShipping?.service}</strong>
                                             <p>{selectedShipping?.estimated_days}</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Payment Info */}
+                                <div className="review-section">
+                                    <h3>Pembayaran</h3>
+                                    <div className="review-info">
+                                        <div>
+                                            <strong>{PAYMENT_METHOD_LABELS[paymentMethod]}</strong>
                                         </div>
                                     </div>
                                 </div>
