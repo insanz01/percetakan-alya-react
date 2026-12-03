@@ -1,8 +1,16 @@
+// Peran file: halaman statis syarat & ketentuan (tanpa pemanggilan API).
 import { Link } from 'react-router-dom';
 import { FileText, ChevronRight } from 'lucide-react';
 import '../Privacy/Privacy.css';
 
+/**
+ * Halaman Syarat & Ketentuan (/terms). Konten statis (teks di dalam JSX).
+ * Props: tidak ada. State: tidak ada; lastUpdated hanya konstanta tanggal.
+ * Dirender: breadcrumb, header, dan daftar pasal syarat layanan (<section>).
+ * Catatan: memakai CSS dari halaman Privacy (../Privacy/Privacy.css).
+ */
 export default function Terms() {
+    // Tanggal pembaruan terakhir (diubah manual di kode)
     const lastUpdated = 'Desember 2024';
 
     return (
@@ -22,7 +30,7 @@ export default function Terms() {
                     <p>Terakhir diperbarui: {lastUpdated}</p>
                 </div>
 
-                {/* Content */}
+                {/* Isi syarat & ketentuan, teks statis */}
                 <div className="policy-content">
                     <section>
                         <h2>1. Penerimaan Syarat</h2>

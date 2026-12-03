@@ -1,3 +1,10 @@
+/**
+ * ProductForm.tsx
+ * Form tambah / edit produk (halaman paling kompleks di admin). Ada `id` di URL -> mode edit.
+ * Terdiri dari 5 tab: Informasi Dasar, Opsi Produk (ukuran/bahan/sisi cetak/finishing),
+ * Harga & Tier, Template Desain (hanya mode edit), dan Pengaturan.
+ * Penting: nama field form (Inggris) dipetakan ke nama field API (Indonesia) saat load & submit.
+ */
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
@@ -16,6 +23,7 @@ import ConfirmDialog from '../../components/ConfirmDialog';
 import type { Product, ProductDesignTemplate, QuantityTier } from '../../../types';
 import './ProductForm.css';
 
+// Tipe opsi-opsi produk: ukuran (pengali harga), bahan (harga tambahan), sisi cetak (pengali), finishing (harga tetap)
 interface SizeOption {
     id: string;
     name: string;
@@ -42,6 +50,7 @@ interface FinishingOption {
     price: number;
 }
 
+// Bentuk seluruh data form produk dalam satu objek state
 interface ProductFormData {
     name: string;
     slug: string;
@@ -68,6 +77,7 @@ interface ProductFormData {
     maxFileSize: number;
 }
 
+// Nilai awal form produk baru (satu tier harga awal, format file default)
 const defaultFormData: ProductFormData = {
     name: '',
     slug: '',
@@ -94,12 +104,22 @@ const defaultFormData: ProductFormData = {
     maxFileSize: 50,
 };
 
+/**
+ * Komponen form produk.
+ * Props: tidak ada (id dari URL lewat useParams).
+ * State: formData (isi form), isLoading, isSaving, activeTab, templates (template desain produk),
+ *        templateToDelete / deletingTemplateId (hapus template), newTemplateName, isUploadingTemplate.
+ * Alur: (edit) useEffect -> fetchProduct -> isi formData & templates; user mengisi per tab
+ *       -> handleSubmit -> validasi -> payload -> API create/update -> navigasi ke daftar.
+ */
 export default function ProductForm() {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const { addToast } = useUIStore();
+    // true bila ada id di URL (mode edit)
     const isEdit = !!id;
 
+    // Daftar kategori untuk dropdown (fetch dari API)
     const { data: categories } = useCategories();
     const [formData, setFormData] = useState<ProductFormData>(defaultFormData);
     const [isLoading, setIsLoading] = useState(isEdit);
@@ -112,14 +132,17 @@ export default function ProductForm() {
     const [newTemplateName, setNewTemplateName] = useState('');
     const [isUploadingTemplate, setIsUploadingTemplate] = useState(false);
 
+    // useEffect: mode edit -> ambil data produk dari API sekali per id
     useEffect(() => {
         if (isEdit && id) {
             fetchProduct();
         }
     }, [id, isEdit]);
 
+    // Ambil produk dari API lalu petakan field API (nama, hargaDasar, dst.) ke formData; gagal -> kembali ke daftar
     const fetchProduct = async () => {
         try {
+            // Panggilan API ambil produk berdasarkan id
             const response = await productService.getProductById(id!);
             if (response.success) {
                 const product = response.data;
@@ -162,6 +185,7 @@ export default function ProductForm() {
         }
     };
 
+    // Buat slug URL dari nama (huruf kecil, hapus simbol, spasi -> '-')
     const generateSlug = (name: string) => {
         return name.toLowerCase()
             .replace(/[^a-z0-9\s-]/g, '')
@@ -169,6 +193,11 @@ export default function ProductForm() {
             .replace(/-+/g, '-');
     };
 
+    /**
+     * Handler umum untuk input bernama (name = nama field di formData).
+     * checkbox -> boolean; number -> angka (kosong/NaN jadi 0); lainnya -> string.
+     * Khusus mode tambah: mengetik nama otomatis mengisi slug.
+     */
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         const { name, value, type } = e.target;
 
@@ -191,7 +220,7 @@ export default function ProductForm() {
         }
     };
 
-    // Size handlers
+    // ---- Handler opsi Ukuran: tambah (id sementara dari Date.now), ubah satu field, hapus berdasarkan index ----
     const addSize = () => {
         setFormData(prev => ({
             ...prev,
@@ -215,7 +244,7 @@ export default function ProductForm() {
         }));
     };
 
-    // Material handlers
+    // ---- Handler opsi Material/Bahan (pola sama seperti ukuran) ----
     const addMaterial = () => {
         setFormData(prev => ({
             ...prev,
@@ -239,7 +268,7 @@ export default function ProductForm() {
         }));
     };
 
-    // Print Side handlers
+    // ---- Handler opsi Sisi Cetak ----
     const addPrintSide = () => {
         setFormData(prev => ({
             ...prev,
@@ -263,7 +292,7 @@ export default function ProductForm() {
         }));
     };
 
-    // Finishing handlers
+    // ---- Handler opsi Finishing ----
     const addFinishing = () => {
         setFormData(prev => ({
             ...prev,
@@ -287,7 +316,7 @@ export default function ProductForm() {
         }));
     };
 
-    // Quantity Tier handlers
+    // ---- Handler tier harga per jumlah. Tier baru otomatis melanjutkan rentang tier terakhir (min = max lama + 1) ----
     const addTier = () => {
         const lastTier = formData.quantityTiers[formData.quantityTiers.length - 1];
         setFormData(prev => ({
@@ -309,6 +338,7 @@ export default function ProductForm() {
         }));
     };
 
+    // Hapus tier; minimal harus tersisa 1 tier
     const removeTier = (index: number) => {
         if (formData.quantityTiers.length > 1) {
             setFormData(prev => ({
@@ -318,7 +348,7 @@ export default function ProductForm() {
         }
     };
 
-    // Image handlers
+    // ---- Handler gambar (komponen ImageUploader) ----
     const handleImagesChange = (newImages: string | string[]) => {
         setFormData(prev => ({
             ...prev,
@@ -326,9 +356,10 @@ export default function ProductForm() {
         }));
     };
 
+    // Callback upload: kirim file ke API dan kembalikan URL hasilnya (error dilempar ke uploader)
     const handleImageUpload = async (file: File): Promise<string> => {
         try {
-            // Use generic upload first
+            // Panggilan API upload gambar ke folder 'products'
             const response = await fileService.uploadImage(file, 'products');
             return response.data.url;
         } catch (error) {
@@ -337,8 +368,13 @@ export default function ProductForm() {
         }
     };
 
+    /**
+     * Tambah template desain (hanya mode edit). Parameter: file gambar.
+     * Validasi nama wajib -> upload gambar -> simpan template ke produk via API -> tambahkan ke state templates.
+     */
     const handleAddTemplate = async (file: File) => {
         if (!id) return;
+        // Validasi: nama template wajib diisi
         if (!newTemplateName.trim()) {
             addToast({ type: 'error', title: 'Validasi Error', message: 'Nama template wajib diisi' });
             return;
@@ -346,7 +382,9 @@ export default function ProductForm() {
 
         setIsUploadingTemplate(true);
         try {
+            // Panggilan API 1: upload gambar template
             const uploadResponse = await fileService.uploadImage(file, 'design-templates');
+            // Panggilan API 2: daftarkan template (nama + URL gambar) ke produk
             const response = await productService.addDesignTemplate(id, {
                 nama: newTemplateName.trim(),
                 gambar: uploadResponse.data.url,
@@ -367,11 +405,13 @@ export default function ProductForm() {
         }
     };
 
+    // Dijalankan saat konfirmasi hapus template: panggil API, lalu buang template dari state
     const confirmDeleteTemplate = async () => {
         if (!id || !templateToDelete) return;
 
         setDeletingTemplateId(templateToDelete.id);
         try {
+            // Panggilan API hapus template desain
             await productService.deleteDesignTemplate(id, templateToDelete.id);
             setTemplates(prev => prev.filter(t => t.id !== templateToDelete.id));
             setTemplateToDelete(null);
@@ -386,10 +426,14 @@ export default function ProductForm() {
         }
     };
 
+    /**
+     * Handler submit: validasi (nama & kategori wajib) -> bentuk payload (field form -> field API)
+     * -> updateProduct / createProduct sesuai mode -> toast -> kembali ke daftar produk.
+     */
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
-        // Validation
+        // Validasi form: nama dan kategori wajib diisi
         if (!formData.name || !formData.categoryId) {
             addToast({
                 type: 'error',
@@ -401,6 +445,7 @@ export default function ProductForm() {
 
         setIsSaving(true);
         try {
+            // Payload: petakan nama field form (Inggris) ke nama field API (Indonesia)
             const payload: Omit<Product, 'id'> = {
                 nama: formData.name,
                 slug: formData.slug,
@@ -427,6 +472,7 @@ export default function ProductForm() {
                 aktif: formData.isActive,
             };
             if (isEdit) {
+                // Panggilan API ubah produk
                 await productService.updateProduct(id!, payload);
                 addToast({
                     type: 'success',
@@ -434,6 +480,7 @@ export default function ProductForm() {
                     message: 'Produk berhasil diperbarui',
                 });
             } else {
+                // Panggilan API buat produk baru
                 await productService.createProduct(payload);
                 addToast({
                     type: 'success',
@@ -453,6 +500,7 @@ export default function ProductForm() {
         }
     };
 
+    // Tampilan loading saat data edit dimuat
     if (isLoading) {
         return (
             <div className="admin-product-form">
@@ -494,7 +542,7 @@ export default function ProductForm() {
                 </button>
             </div>
 
-            {/* Tabs */}
+            {/* Tombol tab: mengubah activeTab; hanya konten tab aktif yang dirender di bawah */}
             <div className="form-tabs">
                 <button
                     className={`tab ${activeTab === 'basic' ? 'active' : ''} `}
@@ -529,7 +577,7 @@ export default function ProductForm() {
             </div>
 
             <form onSubmit={handleSubmit} className="product-form">
-                {/* Basic Info */}
+                {/* Tab Informasi Dasar: nama, slug, kategori, deskripsi, min. order, estimasi, gambar */}
                 {activeTab === 'basic' && (
                     <div className="form-section">
                         <div className="form-grid">
@@ -631,7 +679,7 @@ export default function ProductForm() {
                     </div>
                 )}
 
-                {/* Options */}
+                {/* Tab Opsi Produk: 4 kartu daftar dinamis (ukuran, material, sisi cetak, finishing) */}
                 {activeTab === 'options' && (
                     <div className="form-section">
                         {/* Sizes */}
@@ -790,7 +838,7 @@ export default function ProductForm() {
                     </div>
                 )}
 
-                {/* Pricing */}
+                {/* Tab Harga & Tier: harga dasar dan tabel tier jumlah (min, max, harga per unit) */}
                 {activeTab === 'pricing' && (
                     <div className="form-section">
                         <div className="form-group" style={{ maxWidth: '300px' }}>
@@ -850,7 +898,7 @@ export default function ProductForm() {
                     </div>
                 )}
 
-                {/* Design Templates */}
+                {/* Tab Template Desain: hanya bisa dipakai setelah produk tersimpan (butuh id) */}
                 {activeTab === 'templates' && (
                     <div className="form-section">
                         <p className="setting-desc" style={{ marginBottom: 'var(--spacing-4)' }}>
@@ -924,7 +972,7 @@ export default function ProductForm() {
                     </div>
                 )}
 
-                {/* Settings */}
+                {/* Tab Pengaturan: status aktif, best seller, promo, retail, syarat file desain */}
                 {activeTab === 'settings' && (
                     <div className="form-section">
                         <div className="settings-grid">

@@ -1,3 +1,9 @@
+/**
+ * Dashboard.tsx
+ * Halaman utama admin: ringkasan statistik (pendapatan, pesanan, produk, pelanggan),
+ * pesanan terbaru, produk populer, daftar kategori, dan tombol aksi cepat.
+ * Semua data diambil dari API lewat hook custom.
+ */
 import {
     TrendingUp,
     ShoppingCart,
@@ -19,6 +25,7 @@ import {
 import { formatPrice } from '../../../lib/utils';
 import './Dashboard.css';
 
+// Peta status pesanan -> label Indonesia & warna badge (beberapa kode backend digabung ke label yang sama)
 const statusLabels: Record<string, { label: string; color: string }> = {
     pending: { label: 'Menunggu', color: 'yellow' },
     pending_payment: { label: 'Menunggu', color: 'yellow' },
@@ -32,7 +39,14 @@ const statusLabels: Record<string, { label: string; color: string }> = {
     cancelled: { label: 'Dibatalkan', color: 'red' },
 };
 
+/**
+ * Komponen dashboard admin.
+ * Props: tidak ada. State lokal: tidak ada (semua dari hook data).
+ * Alur: 6 hook fetch data -> gabungkan status loading -> susun array kartu statistik
+ *       -> render loading atau grid kartu + 3 panel data + aksi cepat.
+ */
 export default function Dashboard() {
+    // Fetch data dari API: statistik pesanan & pelanggan, produk/kategori aktif, 5 pesanan terbaru, 5 produk terlaris
     const { data: orderStats, isLoading: orderStatsLoading } = useOrderStatistics();
     const { data: customerStats, isLoading: customerStatsLoading } = useCustomerStatistics();
     const { data: products, isLoading: productsLoading } = useProducts({ active: true });
@@ -40,9 +54,11 @@ export default function Dashboard() {
     const { data: recentOrders, isLoading: recentOrdersLoading } = useRecentOrders(5);
     const { data: popularProducts, isLoading: popularProductsLoading } = usePopularProducts(5);
 
+    // Loading jika salah satu fetch masih berjalan
     const isLoading = orderStatsLoading || customerStatsLoading || productsLoading || categoriesLoading || recentOrdersLoading || popularProductsLoading;
 
-    // Build stats cards
+    // Susun data 4 kartu statistik; nilai default 0 bila data belum ada.
+    // Catatan: trend selalu 'up' (nilai tetap, bukan hasil perhitungan perbandingan periode).
     const stats = [
         {
             label: 'Total Pendapatan',
@@ -78,6 +94,7 @@ export default function Dashboard() {
         },
     ];
 
+    // Tampilan loading
     if (isLoading) {
         return (
             <div className="admin-dashboard">
@@ -91,7 +108,7 @@ export default function Dashboard() {
 
     return (
         <div className="admin-dashboard">
-            {/* Welcome Section */}
+            {/* Sapaan + tanggal hari ini (format Indonesia) */}
             <div className="welcome-section">
                 <div className="welcome-content">
                     <h2>Selamat Datang, Admin! 👋</h2>
@@ -107,7 +124,7 @@ export default function Dashboard() {
                 </div>
             </div>
 
-            {/* Stats Cards */}
+            {/* Kartu statistik: dibuat dengan map dari array stats */}
             <div className="stats-grid">
                 {stats.map((stat, index) => (
                     <div key={index} className={`stat-card ${stat.color}`}>
@@ -124,9 +141,9 @@ export default function Dashboard() {
                 ))}
             </div>
 
-            {/* Main Content Grid */}
+            {/* Grid utama: pesanan terbaru, produk populer, kategori, aksi cepat */}
             <div className="dashboard-grid">
-                {/* Recent Orders */}
+                {/* Pesanan terbaru: tabel, atau pesan kosong bila belum ada */}
                 <div className="dashboard-card orders-card">
                     <div className="card-header">
                         <h3>Pesanan Terbaru</h3>
@@ -179,7 +196,7 @@ export default function Dashboard() {
                     </div>
                 </div>
 
-                {/* Popular Products */}
+                {/* Produk populer: peringkat, gambar (placeholder jika tidak ada), jumlah terjual */}
                 <div className="dashboard-card products-card">
                     <div className="card-header">
                         <h3>Produk Populer</h3>
@@ -222,7 +239,7 @@ export default function Dashboard() {
                     </div>
                 </div>
 
-                {/* Categories Overview */}
+                {/* Ringkasan kategori + jumlah produk */}
                 <div className="dashboard-card categories-card">
                     <div className="card-header">
                         <h3>Kategori</h3>
@@ -251,7 +268,7 @@ export default function Dashboard() {
                     </div>
                 </div>
 
-                {/* Quick Actions */}
+                {/* Pintasan ke halaman tambah/kelola */}
                 <div className="dashboard-card actions-card">
                     <div className="card-header">
                         <h3>Aksi Cepat</h3>

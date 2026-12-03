@@ -1,7 +1,11 @@
 // Utility functions
+// Fungsi bantu murni (tidak memanggil API): format tampilan & transformasi data backend <-> frontend.
 
 /**
  * Format price to Indonesian Rupiah
+ * Contoh: 15000 -> "Rp 15.000" (tanpa desimal).
+ * @param price angka harga.
+ * @returns string berformat Rupiah.
  */
 export function formatPrice(price: number): string {
     return new Intl.NumberFormat('id-ID', {
@@ -14,6 +18,9 @@ export function formatPrice(price: number): string {
 
 /**
  * Format date to Indonesian locale
+ * Contoh: "3 Desember 2026".
+ * @param date objek Date atau string tanggal.
+ * @returns tanggal berformat Indonesia.
  */
 export function formatDate(date: Date | string): string {
     const d = typeof date === 'string' ? new Date(date) : date;
@@ -26,6 +33,9 @@ export function formatDate(date: Date | string): string {
 
 /**
  * Format datetime to Indonesian locale
+ * Contoh: "3 Des 2026, 14.30" (tanggal + jam:menit).
+ * @param date objek Date atau string tanggal.
+ * @returns tanggal & jam berformat Indonesia.
  */
 export function formatDateTime(date: Date | string): string {
     const d = typeof date === 'string' ? new Date(date) : date;
@@ -40,6 +50,9 @@ export function formatDateTime(date: Date | string): string {
 
 /**
  * Format weight
+ * Jika >= 1000 gram ditampilkan dalam kg (1 desimal), selain itu dalam gram.
+ * @param grams berat dalam gram.
+ * @returns mis. "1.5 kg" atau "500 gr".
  */
 export function formatWeight(grams: number): string {
     if (grams >= 1000) {
@@ -50,6 +63,10 @@ export function formatWeight(grams: number): string {
 
 /**
  * Truncate text with ellipsis
+ * Memotong teks yang melebihi batas lalu menambah "...".
+ * @param text teks asli.
+ * @param length panjang maksimal sebelum dipotong.
+ * @returns teks asli (jika cukup pendek) atau teks terpotong + "...".
  */
 export function truncate(text: string, length: number): string {
     if (text.length <= length) return text;
@@ -58,6 +75,10 @@ export function truncate(text: string, length: number): string {
 
 /**
  * Generate slug from text
+ * Contoh: "Kartu Nama Premium" -> "kartu-nama-premium".
+ * Alur: huruf kecil -> hapus karakter khusus -> spasi jadi "-" -> rapikan "--".
+ * @param text teks sumber.
+ * @returns slug untuk URL.
  */
 export function slugify(text: string): string {
     return text
@@ -70,6 +91,9 @@ export function slugify(text: string): string {
 
 /**
  * Convert snake_case to camelCase
+ * Contoh: "harga_dasar" -> "hargaDasar".
+ * @param str teks snake_case.
+ * @returns teks camelCase.
  */
 export function snakeToCamel(str: string): string {
     return str.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
@@ -77,6 +101,9 @@ export function snakeToCamel(str: string): string {
 
 /**
  * Transform object keys from snake_case to camelCase (shallow)
+ * "Shallow" = hanya kunci level pertama; objek bersarang tidak diubah.
+ * @param obj objek dengan kunci snake_case.
+ * @returns objek baru dengan kunci camelCase.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function transformKeys(obj: Record<string, any>): Record<string, any> {
@@ -90,6 +117,11 @@ export function transformKeys(obj: Record<string, any>): Record<string, any> {
 
 /**
  * Transform API product response to frontend Product type
+ * Memetakan field backend (snake_case, bahasa Indonesia) ke tipe Product frontend (camelCase)
+ * sambil memberi nilai bawaan (mis. gambar [], minPesan 1, estimasiHari 3).
+ * hargaDasar di-parseFloat karena backend bisa mengirim string desimal.
+ * @param apiProduct objek produk mentah dari backend.
+ * @returns objek produk bentuk frontend.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function transformProduct(apiProduct: any): any {
@@ -118,11 +150,13 @@ export function transformProduct(apiProduct: any): any {
         beratPerPcs: apiProduct.berat_per_pcs || 0,
 
         produkRetail: apiProduct.produk_retail || false,
+        // true kecuali backend mengirim false secara eksplisit
         butuhFileDesain: apiProduct.butuh_file_desain !== false,
 
         tipeFileDiperbolehkan: apiProduct.tipe_file_diperbolehkan || [],
         ukuranFileMaks: apiProduct.ukuran_file_maks || 50,
 
+        // `??` dipakai agar nilai false tetap false (tidak jadi true)
         aktif: apiProduct.aktif ?? true,
         category: apiProduct.category,
         templateDesain: (apiProduct.design_templates || []).map((t: any) => ({
@@ -136,9 +170,14 @@ export function transformProduct(apiProduct: any): any {
 /**
  * Serialize a frontend Product (camelCase) into the snake_case shape
  * the API's admin product endpoints validate/persist.
+ * Kebalikan transformProduct. Hanya field yang ada di peta `map` dan tidak undefined
+ * yang dikirim, sehingga update sebagian (Partial) tidak menimpa field lain.
+ * @param product objek produk frontend (boleh sebagian).
+ * @returns objek snake_case siap dikirim ke backend.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function serializeProduct(product: Record<string, any>): Record<string, unknown> {
+    // Peta nama field frontend (camelCase) -> backend (snake_case)
     const map: Record<string, string> = {
         nama: 'nama',
         slug: 'slug',
@@ -176,6 +215,8 @@ export function serializeProduct(product: Record<string, any>): Record<string, u
 
 /**
  * Transform array of API products to frontend Product types
+ * @param apiProducts array produk mentah dari backend.
+ * @returns array produk bentuk frontend (memanggil transformProduct per item).
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function transformProducts(apiProducts: any[]): any[] {
@@ -184,6 +225,9 @@ export function transformProducts(apiProducts: any[]): any[] {
 
 /**
  * Transform API category response to frontend Category type
+ * Memetakan field kategori backend ke ProductCategory; product_count menjadi productCount.
+ * @param apiCategory objek kategori mentah dari backend.
+ * @returns objek kategori bentuk frontend.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function transformCategory(apiCategory: any): any {
@@ -202,6 +246,8 @@ export function transformCategory(apiCategory: any): any {
 
 /**
  * Transform array of API categories to frontend Category types
+ * @param apiCategories array kategori mentah dari backend.
+ * @returns array kategori bentuk frontend.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function transformCategories(apiCategories: any[]): any[] {

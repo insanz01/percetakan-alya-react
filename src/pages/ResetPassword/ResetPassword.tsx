@@ -1,3 +1,4 @@
+// Peran file: halaman reset password (email + password baru).
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff, Loader2, Printer, KeyRound } from 'lucide-react';
@@ -5,12 +6,23 @@ import { authService, ApiError } from '../../lib';
 import { useUIStore } from '../../store';
 import '../Login/Login.css';
 
+/** Pesan error per field (kosong = valid). */
 interface FormErrors {
     email?: string;
     password?: string;
     password_confirmation?: string;
 }
 
+/**
+ * Halaman lupa/reset password (/lupa-password), tanpa Layout; memakai CSS Login.
+ * Props: tidak ada.
+ * State: email, password, passwordConfirmation, showPassword, isLoading, errors.
+ * Alur: validateForm -> authService.resetPassword -> sukses: toast + navigate('/login');
+ *   gagal: toast error (pesan dari ApiError bila ada).
+ * Dirender: form email + password baru + konfirmasi.
+ * Catatan: form hanya mengirim email & password baru (tanpa token/OTP); keamanan
+ *   bergantung pada validasi backend.
+ */
 export default function ResetPassword() {
     const navigate = useNavigate();
     const { addToast } = useUIStore();
@@ -22,6 +34,7 @@ export default function ResetPassword() {
     const [isLoading, setIsLoading] = useState(false);
     const [errors, setErrors] = useState<FormErrors>({});
 
+    /** Validasi form: email valid, password baru min. 6 karakter, konfirmasi harus sama. */
     const validateForm = (): boolean => {
         const newErrors: FormErrors = {};
 
@@ -47,6 +60,7 @@ export default function ResetPassword() {
         return Object.keys(newErrors).length === 0;
     };
 
+    /** Handler submit: validasi, kirim reset password, tampilkan hasil lewat toast. */
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
@@ -54,6 +68,7 @@ export default function ResetPassword() {
 
         setIsLoading(true);
         try {
+            // Panggilan API reset password
             const response = await authService.resetPassword({
                 email,
                 password,
@@ -93,7 +108,7 @@ export default function ResetPassword() {
                     <p className="auth-subtitle">Masukkan email Anda dan password baru untuk akun Anda.</p>
 
                     <form onSubmit={handleSubmit} className="auth-form">
-                        {/* Email */}
+                        {/* Field email */}
                         <div className="form-group">
                             <label className="label" htmlFor="email">Email</label>
                             <div className="input-wrapper">

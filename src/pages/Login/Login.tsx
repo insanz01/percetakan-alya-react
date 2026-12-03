@@ -1,9 +1,20 @@
+// Peran file: halaman login. Form tervalidasi, login via useAuthStore, redirect berdasar peran.
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff, ArrowRight, Loader2, Printer, Sparkles, Banknote, Truck, Shield } from 'lucide-react';
 import { useAuthStore, useUIStore } from '../../store';
 import './Login.css';
 
+/**
+ * Halaman login pelanggan/admin (/login), tanpa Layout.
+ * Props: tidak ada.
+ * State lokal: email, password, showPassword (lihat/sembunyikan), errors (pesan validasi).
+ * State global: login() & isLoading dari useAuthStore, addToast dari useUIStore.
+ * Alur: validateForm -> login(email, password) -> toast. Jika peran admin/super_admin
+ *   diarahkan ke /admin, selain itu ke beranda.
+ * Dirender: kartu form (email, password, lupa password, tombol Masuk), tombol Google (belum
+ *   ada handler), tautan daftar, dan panel dekoratif.
+ */
 export default function Login() {
     const navigate = useNavigate();
     const { login, isLoading } = useAuthStore();
@@ -14,6 +25,7 @@ export default function Login() {
     const [showPassword, setShowPassword] = useState(false);
     const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
 
+    /** Validasi form di sisi klien: email wajib & format valid, password wajib & min. 6 karakter. */
     const validateForm = (): boolean => {
         const newErrors: { email?: string; password?: string } = {};
 
@@ -33,11 +45,13 @@ export default function Login() {
         return Object.keys(newErrors).length === 0;
     };
 
+    /** Handler submit: cegah reload, validasi, panggil login, lalu toast + redirect sesuai peran. */
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
         if (!validateForm()) return;
 
+        // Panggilan API login lewat store (menyimpan token & data user)
         const success = await login(email, password);
 
         if (success) {
@@ -46,6 +60,8 @@ export default function Login() {
                 title: 'Login berhasil',
                 message: 'Selamat datang kembali!',
             });
+            // Catatan: flag adminLoggedIn di localStorage hanya penanda sisi klien; keamanan sebenarnya
+            // tetap dari token/validasi server.
             // Admin / super admin masuk ke panel admin, bukan halaman akun.
             const loggedInUser = useAuthStore.getState().user;
             if (loggedInUser && (loggedInUser.peran === 'admin' || loggedInUser.peran === 'super_admin')) {
@@ -80,7 +96,7 @@ export default function Login() {
                     <p className="auth-subtitle">Selamat datang kembali! Silakan masuk ke akun Anda.</p>
 
                     <form onSubmit={handleSubmit} className="auth-form">
-                        {/* Email */}
+                        {/* Field email; pesan error dihapus saat user mengetik ulang */}
                         <div className="form-group">
                             <label className="label" htmlFor="email">Email</label>
                             <div className="input-wrapper">
@@ -155,7 +171,7 @@ export default function Login() {
                         </button>
                     </form>
 
-                    {/* Social Login */}
+                    {/* Login sosial: tombol Google hanya tampilan (belum ada onClick) */}
                     <div className="social-divider">
                         <span>atau masuk dengan</span>
                     </div>
@@ -178,7 +194,7 @@ export default function Login() {
                     </p>
                 </div>
 
-                {/* Decorative Side */}
+                {/* Panel dekoratif (promosi keunggulan), tidak interaktif */}
                 <div className="auth-decoration">
                     <div className="decoration-content">
                         <h2>Platform Percetakan Online Terpercaya</h2>

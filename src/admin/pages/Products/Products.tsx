@@ -1,3 +1,8 @@
+/**
+ * Products.tsx
+ * Halaman admin "Manajemen Produk": daftar produk (tampilan tabel atau grid) dengan pencarian,
+ * filter kategori, modal detail produk, tombol edit, dan hapus (dengan dialog konfirmasi).
+ */
 import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -28,6 +33,14 @@ import ConfirmDialog from '../../components/ConfirmDialog';
 import type { Product } from '../../../types';
 import './Products.css';
 
+/**
+ * Komponen halaman daftar produk.
+ * Props: tidak ada.
+ * State: searchQuery, selectedCategory ('all' / id kategori), activeDropdown (id baris dengan menu terbuka),
+ *        selectedProduct (produk di modal detail), viewMode ('table'|'grid'),
+ *        deletingId, productToDelete (alur hapus).
+ * Alur: fetch produk & kategori -> filter di klien -> render tabel/grid -> aksi lihat/edit/hapus.
+ */
 export default function Products() {
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedCategory, setSelectedCategory] = useState('all');
@@ -35,14 +48,18 @@ export default function Products() {
     const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
     const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
 
+    // Fetch produk & kategori dari API lewat hook custom
     const { data: products, isLoading: productsLoading, refetch: refetchProducts } = useProducts();
     const { data: categories, isLoading: categoriesLoading } = useCategories();
+    // Store global untuk toast notifikasi
     const { addToast } = useUIStore();
     const [deletingId, setDeletingId] = useState<string | null>(null);
     const [productToDelete, setProductToDelete] = useState<Product | null>(null);
 
+    // Loading jika produk atau kategori belum siap
     const isLoading = productsLoading || categoriesLoading;
 
+    // Filter produk: cocok nama/deskripsi singkat DAN cocok kategori terpilih; useMemo agar tidak dihitung ulang tiap render
     const filteredProducts = useMemo(() => {
         return (products || []).filter(product => {
             const matchesSearch = product.nama.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -52,29 +69,38 @@ export default function Products() {
         });
     }, [products, searchQuery, selectedCategory]);
 
+    // Cari nama kategori dari id (untuk ditampilkan di tabel & modal)
     const getCategoryName = (categoryId: string) => {
         return (categories || []).find(c => c.id === categoryId)?.nama || 'Unknown';
     };
 
+    // Buka modal detail untuk produk yang dipilih dan tutup dropdown
     const handleViewProduct = (product: Product) => {
         setSelectedProduct(product);
         setActiveDropdown(null);
     };
 
+    // Tutup modal detail
     const closeModal = () => {
         setSelectedProduct(null);
     };
 
+    // Tombol Hapus: belum menghapus, hanya membuka dialog konfirmasi
     const handleDeleteProduct = (product: Product) => {
         setActiveDropdown(null);
         setProductToDelete(product);
     };
 
+    /**
+     * Dijalankan saat konfirmasi hapus: panggil API hapus, toast sukses/gagal,
+     * muat ulang daftar, tutup dialog. deletingId menandai proses berjalan.
+     */
     const confirmDeleteProduct = async () => {
         if (!productToDelete) return;
 
         setDeletingId(productToDelete.id);
         try {
+            // Panggilan API hapus produk
             await productService.deleteProduct(productToDelete.id);
             addToast({ type: 'success', title: 'Produk dihapus', message: productToDelete.nama });
             refetchProducts();
@@ -90,6 +116,7 @@ export default function Products() {
         }
     };
 
+    // Tampilan loading
     if (isLoading) {
         return (
             <div className="admin-products">
@@ -115,7 +142,7 @@ export default function Products() {
                 </Link>
             </div>
 
-            {/* Filters */}
+            {/* Bar filter: pencarian, kategori, dan pengalih tampilan tabel/grid */}
             <div className="filters-bar">
                 <div className="search-box">
                     <Search size={18} className="search-icon" />
@@ -158,7 +185,7 @@ export default function Products() {
                 </div>
             </div>
 
-            {/* Products Display - Table or Grid */}
+            {/* Daftar produk: tabel bila viewMode 'table', kartu bila 'grid'. Harga awal = tier jumlah pertama */}
             {viewMode === 'table' ? (
                 <div className="products-table-card">
                     <div className="table-wrapper">
@@ -204,6 +231,7 @@ export default function Products() {
                                         </td>
                                         <td>{product.minPesan} pcs</td>
                                         <td>
+                                            {/* Badge status: Best Seller / Promo / Retail, atau 'Aktif' bila tidak ada */}
                                             <div className="status-badges">
                                                 {product.terlaris && (
                                                     <span className="status-badge bestseller">Best Seller</span>
@@ -286,6 +314,7 @@ export default function Products() {
                 </div>
             ) : (
                 <div className="products-grid">
+                    {/* Tampilan grid: klik kartu membuka modal detail; stopPropagation mencegah klik tombol ikut membuka modal */}
                     {filteredProducts.map((product) => (
                         <div key={product.id} className="product-card" onClick={() => handleViewProduct(product)}>
                             <img
@@ -361,7 +390,7 @@ export default function Products() {
                 </div>
             )}
 
-            {/* Product Detail Modal */}
+            {/* Modal detail produk: tampil bila selectedProduct terisi */}
             {selectedProduct && (
                 <div className="modal-overlay" onClick={closeModal}>
                     <div className="product-modal" onClick={(e) => e.stopPropagation()}>
@@ -376,7 +405,7 @@ export default function Products() {
                         </div>
 
                         <div className="modal-content">
-                            {/* Product Header */}
+                            {/* Gambar, badge, nama, meta (kategori, min. order, estimasi), harga mulai */}
                             <div className="product-detail-header">
                                 <div className="product-images">
                                     <img
@@ -443,7 +472,7 @@ export default function Products() {
                                 <p className="description-text">{selectedProduct.deskripsi}</p>
                             </div>
 
-                            {/* Options Grid */}
+                            {/* Opsi produk: ukuran, material, finishing (hanya tampil jika ada datanya) */}
                             <div className="options-grid">
                                 {/* Sizes */}
                                 {selectedProduct.ukuran.length > 0 && (
@@ -495,7 +524,7 @@ export default function Products() {
                                 )}
                             </div>
 
-                            {/* Price Tiers */}
+                            {/* Tingkat harga per jumlah; maxQty 99999 dianggap tanpa batas (∞) */}
                             <div className="modal-section">
                                 <h4><Tag size={16} /> Tingkatan Harga</h4>
                                 <div className="price-tiers-table">
@@ -514,7 +543,7 @@ export default function Products() {
                                 </div>
                             </div>
 
-                            {/* File Requirements */}
+                            {/* Persyaratan file desain: hanya untuk produk non-retail yang butuh file */}
                             {!selectedProduct.produkRetail && selectedProduct.butuhFileDesain !== false && (
                                 <div className="modal-section">
                                     <h4><FileText size={16} /> Persyaratan File</h4>
@@ -558,6 +587,7 @@ export default function Products() {
                 </div>
             )}
 
+            {/* Dialog konfirmasi hapus produk */}
             <ConfirmDialog
                 open={!!productToDelete}
                 title="Hapus Produk"

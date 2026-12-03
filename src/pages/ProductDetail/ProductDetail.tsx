@@ -1,3 +1,8 @@
+/**
+ * Halaman Detail Produk (/produk/:slug).
+ * Peran: menampilkan produk, memungkinkan user mengkustomisasi pesanan (ukuran, bahan, sisi cetak,
+ * finishing, jumlah, file desain), menghitung harga otomatis, lalu menambahkan ke keranjang.
+ */
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
@@ -25,8 +30,20 @@ import { useCartStore, useUIStore } from '../../store';
 import type { CartItemConfig, ProductDesignTemplate, UploadedFile } from '../../types';
 import './ProductDetail.css';
 
+// ID khusus untuk opsi 'Diskusi di Belakang' (desain dibahas nanti dengan admin; tidak ada file asli).
 const DISCUSS_LATER_ID = 'diskusi-belakang';
 
+/**
+ * Komponen ProductDetail.
+ * Props: tidak ada (slug dari URL lewat useParams).
+ * Data: useProduct(slug) -> product, isLoading; useCategories (untuk breadcrumb); useCartStore.addItem; useUIStore.addToast.
+ * State: currentImageIndex (galeri), selectedSizeId/MaterialId/PrintSideId, selectedFinishingIds,
+ *   quantity, customWidth/customHeight (ukuran custom), uploadedFile (file/template desain terpilih),
+ *   isDragging & isUploadingFile (status upload), designMode ('template' | 'upload').
+ * Alur: fetch produk -> set pilihan default -> user memilih opsi -> harga dihitung (useMemo)
+ *   -> pilih/unggah desain -> Tambah ke Keranjang.
+ * Dirender: spinner / 'Produk tidak ditemukan' / galeri gambar + form kustomisasi + ringkasan harga + deskripsi.
+ */
 export default function ProductDetail() {
     const { slug } = useParams<{ slug: string }>();
     const { data: product, isLoading } = useProduct(slug || '', true);
@@ -48,6 +65,7 @@ export default function ProductDetail() {
     const [isUploadingFile, setIsUploadingFile] = useState(false);
     const [designMode, setDesignMode] = useState<'upload' | 'template'>('template');
 
+    // Saat data produk tiba (atau berubah): set pilihan default = opsi pertama tiap kategori, dan jumlah = minimum pesan.
     useEffect(() => {
         if (product) {
             setSelectedSizeId(product.ukuran[0]?.id || '');
@@ -57,18 +75,31 @@ export default function ProductDetail() {
         }
     }, [product]);
 
+    /**
+     * Kalkulasi harga (useMemo: hanya dihitung ulang bila produk/pilihan berubah).
+     * Return: { unitPrice, totalPrice, breakdown } - breakdown dipakai untuk daftar rincian di ringkasan harga.
+     * Rumus:
+     *   harga dasar   = harga per pcs dari tier jumlah yang cocok dengan quantity
+     *   harga satuan  = (dasar x pengali ukuran x pengali sisi cetak) + harga bahan + total finishing
+     *   diskon promo  = harga satuan x persenPromo/100 (jika produk promo)
+     *   total         = harga satuan setelah diskon x quantity
+     */
     const calculatedPrice = useMemo(() => {
+        // Produk tidak ada: pesan tidak ditemukan.
         if (!product) return { unitPrice: 0, totalPrice: 0, breakdown: [] as { label: string; value: number }[] };
 
         const breakdown: { label: string; value: number }[] = [];
 
+        // Tentukan tier harga bertingkat berdasarkan jumlah; jika tidak ada yang cocok pakai tier pertama.
         const tier = product.tierJumlah.find(t => quantity >= t.minQty && quantity <= t.maxQty);
         const baseUnitPrice = tier?.pricePerUnit || product.tierJumlah[0].pricePerUnit;
         breakdown.push({ label: 'Harga dasar per pcs', value: baseUnitPrice });
 
+        // Pengali ukuran dari data produk.
         const size = product.ukuran.find(s => s.id === selectedSizeId);
         let sizeMultiplier = size?.priceMultiplier || 1;
 
+        // Ukuran custom: pengali = luas custom / luas ukuran dasar (minimal 1, tidak boleh lebih murah dari ukuran dasar).
         if (size?.name.toLowerCase().includes('custom') && customWidth > 0 && customHeight > 0) {
             const baseSize = product.ukuran[0];
             const baseArea = (baseSize?.width || 148) * (baseSize?.height || 210);
@@ -80,16 +111,19 @@ export default function ProductDetail() {
             breakdown.push({ label: `Ukuran ${size?.name} (x${sizeMultiplier.toFixed(1)})`, value: baseUnitPrice * (sizeMultiplier - 1) });
         }
 
+        // Bahan: ditambahkan sebagai biaya tetap per pcs.
         const material = product.bahan.find(m => m.id === selectedMaterialId);
         const materialPrice = material?.pricePerUnit || 0;
         breakdown.push({ label: `Bahan: ${material?.name} ${material?.weight}`, value: materialPrice });
 
+        // Sisi cetak (mis. 1 sisi/2 sisi): pengali terhadap harga dasar.
         const printSide = product.sisiCetak.find(p => p.id === selectedPrintSideId);
         const printSideMultiplier = printSide?.priceMultiplier || 1;
         if (printSideMultiplier !== 1) {
             breakdown.push({ label: `Cetak ${printSide?.name} (x${printSideMultiplier.toFixed(1)})`, value: baseUnitPrice * (printSideMultiplier - 1) });
         }
 
+        // Finishing: jumlahkan harga semua finishing yang dipilih.
         let finishingTotal = 0;
         selectedFinishingIds.forEach(fId => {
             const finishing = product.finishing.find(f => f.id === fId);
@@ -99,20 +133,24 @@ export default function ProductDetail() {
             }
         });
 
+        // Harga satuan sebelum diskon.
         const unitPrice = (baseUnitPrice * sizeMultiplier * printSideMultiplier) + materialPrice + finishingTotal;
 
         let discountedUnitPrice = unitPrice;
+        // Diskon promo produk (persen) dikurangkan dari harga satuan; dicatat sebagai nilai negatif di breakdown.
         if (product.promo && product.persenPromo) {
             const discount = unitPrice * (product.persenPromo / 100);
             discountedUnitPrice = unitPrice - discount;
             breakdown.push({ label: `Diskon ${product.persenPromo}%`, value: -discount });
         }
 
+        // Total = harga satuan akhir x jumlah.
         const totalPrice = discountedUnitPrice * quantity;
 
         return { unitPrice: discountedUnitPrice, totalPrice, breakdown };
     }, [product, quantity, selectedSizeId, selectedMaterialId, selectedPrintSideId, selectedFinishingIds, customWidth, customHeight]);
 
+    // Pilih/batalkan finishing: jika sudah ada di daftar dihapus, jika belum ditambahkan.
     const toggleFinishing = (finishingId: string) => {
         setSelectedFinishingIds(prev =>
             prev.includes(finishingId)
@@ -121,6 +159,7 @@ export default function ProductDetail() {
         );
     };
 
+    // Ubah jumlah; nilai dibatasi minimal sama dengan minimum pesan produk.
     const handleQuantityChange = (value: number) => {
         if (product) {
             const newValue = Math.max(product.minPesan, value);
@@ -128,13 +167,20 @@ export default function ProductDetail() {
         }
     };
 
+    /**
+     * Handler unggah file desain (dari input file atau drag & drop).
+     * Validasi: (1) ekstensi harus termasuk tipeFileDiperbolehkan produk, (2) ukuran <= ukuranFileMaks (MB).
+     * Jika lolos -> fileService.upload -> simpan info file ke uploadedFile (preview hanya untuk gambar).
+     */
     const handleFileUpload = async (files: FileList | null) => {
         if (!files || files.length === 0 || !product || isUploadingFile) return;
 
         const file = files[0];
+        // Ambil ekstensi file dan daftar ekstensi yang diizinkan (dinormalkan huruf kecil tanpa titik).
         const extension = file.name.split('.').pop()?.toLowerCase().trim() || '';
         const allowedTypes = product.tipeFileDiperbolehkan.map(t => t.trim().toLowerCase().replace(/^\./, ''));
 
+        // Validasi format file.
         if (!allowedTypes.includes(extension)) {
             addToast({
                 type: 'error',
@@ -144,6 +190,7 @@ export default function ProductDetail() {
             return;
         }
 
+        // Validasi ukuran file (dalam MB).
         const fileSizeMB = file.size / (1024 * 1024);
         if (fileSizeMB > product.ukuranFileMaks) {
             addToast({
@@ -156,6 +203,7 @@ export default function ProductDetail() {
 
         setIsUploadingFile(true);
         try {
+            // Kirim file ke server (kategori 'design', terkait produk ini).
             const response = await fileService.upload(file, 'design', product.id, 'product');
             setUploadedFile({
                 id: response.data.id,
@@ -182,6 +230,11 @@ export default function ProductDetail() {
         }
     };
 
+    /**
+     * Menghapus file/desain terpilih.
+     * Hanya file unggahan sungguhan yang dihapus di server dan preview-nya dibebaskan;
+     * template dan 'diskusi' tidak punya file di server.
+     */
     const handleRemoveFile = () => {
         if (uploadedFile && uploadedFile.source !== 'template' && uploadedFile.source !== 'discuss') {
             // ponytail: fire-and-forget cleanup; not blocking the UI on a delete
@@ -193,6 +246,7 @@ export default function ProductDetail() {
         setUploadedFile(null);
     };
 
+    // Memilih template desain bawaan toko: disimpan sebagai uploadedFile dengan source='template'.
     const handleSelectTemplate = (template: ProductDesignTemplate) => {
         setUploadedFile({
             id: template.id,
@@ -206,6 +260,7 @@ export default function ProductDetail() {
         });
     };
 
+    // Memilih 'Diskusi di Belakang': placeholder agar syarat desain terpenuhi tanpa file.
     const handleSelectDiscussLater = () => {
         setUploadedFile({
             id: DISCUSS_LATER_ID,
@@ -218,15 +273,22 @@ export default function ProductDetail() {
         });
     };
 
+    // Handler drop file ke area upload: cegah perilaku bawaan browser lalu proses file.
     const handleDrop = (e: React.DragEvent) => {
         e.preventDefault();
         setIsDragging(false);
         handleFileUpload(e.dataTransfer.files);
     };
 
+    /**
+     * Handler tombol Tambah ke Keranjang.
+     * Validasi: produk non-retail yang butuh file desain wajib punya uploadedFile, jika tidak -> toast peringatan.
+     * Lalu susun config pilihan dan simpan ke store via addItem (beserta harga satuan & total terhitung).
+     */
     const handleAddToCart = () => {
         if (!product) return;
 
+        // Butuh file desain kecuali produk ditandai tidak butuh atau produk retail.
         const needsDesignFile = product.butuhFileDesain !== false && !product.produkRetail;
 
         if (needsDesignFile && !uploadedFile) {
@@ -238,6 +300,7 @@ export default function ProductDetail() {
             return;
         }
 
+        // Konfigurasi pilihan user yang disimpan bersama item keranjang.
         const config: CartItemConfig = {
             ukuran_id: selectedSizeId,
             bahan_id: selectedMaterialId,
@@ -257,6 +320,7 @@ export default function ProductDetail() {
         });
     };
 
+    // Loading: spinner.
     if (isLoading) {
         return (
             <div className="container py-16">
@@ -282,11 +346,13 @@ export default function ProductDetail() {
         );
     }
 
+    // Kategori produk (untuk breadcrumb) dan ukuran terpilih (untuk input ukuran custom).
     const category = (categories || []).find(c => c.id === product.kategoriId);
     const selectedSize = product.ukuran.find(s => s.id === selectedSizeId);
 
     return (
         <div className="product-detail-page">
+            {/* Breadcrumb: Beranda > Kategori > Produk */}
             <div className="breadcrumb-section">
                 <div className="container">
                     <nav className="breadcrumb">
@@ -301,6 +367,7 @@ export default function ProductDetail() {
 
             <div className="container py-8">
                 <div className="product-detail-grid">
+                    {/* Galeri gambar: gambar utama + tombol prev/next (melingkar) + badge + thumbnail */}
                     <div className="product-images">
                         <div className="product-main-image">
                             <img
@@ -349,6 +416,7 @@ export default function ProductDetail() {
                         )}
                     </div>
 
+                    {/* Informasi produk & kalkulator harga */}
                     <div className="product-info">
                         <div className="product-header">
                             <h1 className="product-title">{product.nama}</h1>
@@ -364,6 +432,7 @@ export default function ProductDetail() {
                             </div>
                         </div>
 
+                        {/* Form kustomisasi: tiap perubahan pilihan memicu hitung ulang harga */}
                         <div className="price-calculator">
                             <h3 className="calculator-title">Kustomisasi Pesanan</h3>
 
@@ -385,6 +454,7 @@ export default function ProductDetail() {
                                     ))}
                                 </div>
 
+                                {/* Input lebar x tinggi hanya muncul bila ukuran 'custom' dipilih */}
                                 {selectedSize?.name.toLowerCase().includes('custom') && (
                                     <div className="custom-size-inputs">
                                         <div className="input-group">
@@ -415,6 +485,7 @@ export default function ProductDetail() {
                             </div>
 
                             <div className="config-section">
+                                {/* Pilihan bahan (satu pilihan) */}
                                 <label className="config-label">Bahan</label>
                                 <div className="config-options config-options-vertical">
                                     {product.bahan.map(material => (
@@ -437,6 +508,7 @@ export default function ProductDetail() {
                             </div>
 
                             <div className="config-section">
+                                {/* Pilihan sisi cetak (satu pilihan) */}
                                 <label className="config-label">Sisi Cetak</label>
                                 <div className="config-options">
                                     {product.sisiCetak.map(side => (
@@ -455,6 +527,7 @@ export default function ProductDetail() {
                             <div className="config-section">
                                 <label className="config-label">Finishing (Opsional)</label>
                                 <div className="config-options config-options-wrap">
+                                    {/* Pilihan finishing (boleh banyak / kosong) */}
                                     {product.finishing.map(finishing => (
                                         <button
                                             key={finishing.id}
@@ -473,6 +546,7 @@ export default function ProductDetail() {
                                 <label className="config-label">
                                     Jumlah (Minimum {product.minPesan} pcs)
                                 </label>
+                                {/* Jumlah pesanan: tombol -/+ berubah 50 pcs, atau ketik langsung; tier harga aktif disorot */}
                                 <div className="quantity-input-group">
                                     <button
                                         className="quantity-btn"
@@ -508,6 +582,7 @@ export default function ProductDetail() {
                                 </div>
                             </div>
 
+                            {/* Bagian desain (wajib untuk produk non-retail): pilih template toko atau unggah file sendiri */}
                             {product.butuhFileDesain !== false && !product.produkRetail && (
                                 <div className="config-section">
                                     <label className="config-label">
@@ -536,6 +611,7 @@ export default function ProductDetail() {
                                         </button>
                                     </div>
 
+                                    {/* Mode template: grid template + opsi 'Diskusi di Belakang'; mode upload: area drag & drop */}
                                     {designMode === 'template' ? (
                                         <div className="design-templates-grid">
                                             {product.templateDesain?.map(template => (
@@ -627,6 +703,7 @@ export default function ProductDetail() {
                                 </div>
                             )}
 
+                            {/* Ringkasan harga: rincian (breakdown), harga per pcs, dan total */}
                             <div className="price-summary">
                                 <h4>Ringkasan Harga</h4>
                                 <div className="price-breakdown">
@@ -649,6 +726,7 @@ export default function ProductDetail() {
                                 </div>
                             </div>
 
+                            {/* Tombol tambah ke keranjang; nonaktif selama belum ada desain terpilih */}
                             <button
                                 className={`btn btn-accent btn-lg add-to-cart-btn ${!uploadedFile ? 'disabled' : ''}`}
                                 onClick={handleAddToCart}
@@ -666,6 +744,7 @@ export default function ProductDetail() {
                     </div>
                 </div>
 
+                {/* Deskripsi produk */}
                 <div className="product-description-section">
                     <h2>Deskripsi Produk</h2>
                     <div className="product-description-content">

@@ -1,8 +1,15 @@
+// Peran file: halaman statis kebijakan privasi (tanpa pemanggilan API).
 import { Link } from 'react-router-dom';
 import { Shield, ChevronRight } from 'lucide-react';
 import './Privacy.css';
 
+/**
+ * Halaman Kebijakan Privasi (/privacy). Konten statis (teks di dalam JSX).
+ * Props: tidak ada. State: tidak ada; lastUpdated hanya konstanta tanggal.
+ * Dirender: breadcrumb, header, dan 10 bagian kebijakan (<section>) dengan kontak di akhir.
+ */
 export default function Privacy() {
+    // Tanggal pembaruan terakhir (diubah manual di kode)
     const lastUpdated = 'Desember 2024';
 
     return (
@@ -22,7 +29,7 @@ export default function Privacy() {
                     <p>Terakhir diperbarui: {lastUpdated}</p>
                 </div>
 
-                {/* Content */}
+                {/* Isi kebijakan: bagian 1-10, teks statis */}
                 <div className="policy-content">
                     <section>
                         <h2>1. Pendahuluan</h2>

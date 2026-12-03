@@ -1,3 +1,4 @@
+// Peran file: halaman statis "Tentang Kami"; isinya diambil dari konten yang dikelola admin.
 import { Link } from 'react-router-dom';
 import {
     Target,
@@ -12,9 +13,16 @@ import {
 import { useContent } from '../../hooks';
 import './About.css';
 
+/**
+ * Halaman "Tentang Kami" (/tentang).
+ * Props: tidak ada. State: tidak ada; data dari hook useContent (konten CMS: about).
+ * Alur: ambil konten about lalu tampilkan per seksi.
+ * Dirender: breadcrumb, hero, statistik, cerita, visi-misi, nilai, ajakan (CTA).
+ */
 export default function About() {
     const { about } = useContent();
 
+    // Ikon nilai ditetapkan di kode dan dipasangkan sesuai urutan kartu (index)
     // Icons stay in code, matched to value cards by position.
     const valueIcons = [Award, Clock, Shield, ThumbsUp];
 
@@ -42,7 +50,7 @@ export default function About() {
                 <div className="about-hero-pattern" />
             </section>
 
-            {/* Stats Section */}
+            {/* Statistik (angka + label dari CMS) */}
             <section className="stats-section">
                 <div className="container">
                     <div className="stats-grid">
@@ -56,7 +64,7 @@ export default function About() {
                 </div>
             </section>
 
-            {/* Story Section */}
+            {/* Cerita perusahaan: gambar + paragraf dari CMS */}
             <section className="story-section py-16">
                 <div className="container">
                     <div className="story-grid">
@@ -106,7 +114,7 @@ export default function About() {
                 </div>
             </section>
 
-            {/* Values Section */}
+            {/* Nilai-nilai: ikon dipilih bergilir lewat index % jumlah ikon */}
             <section className="values-section py-16">
                 <div className="container">
                     <div className="section-header text-center">

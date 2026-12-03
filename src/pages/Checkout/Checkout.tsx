@@ -1,3 +1,9 @@
+/**
+ * Halaman Checkout (/checkout).
+ * Peran: proses pemesanan 4 langkah (Alamat -> Pengiriman -> Pembayaran -> Review),
+ * lalu mengirim pesanan ke API (orderService.createOrder) dan mengosongkan keranjang.
+ * Data keranjang dari useCartStore; user dari useAuthStore.
+ */
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -29,6 +35,11 @@ import { formatPrice } from '../../lib/utils';
 import type { CartItem, ShippingAddress } from '../../types';
 import './Checkout.css';
 
+/**
+ * Helper: mengubah id pilihan di config item keranjang menjadi nama yang bisa dibaca
+ * (ukuran, bahan, sisi cetak, daftar finishing). Dipakai untuk tampilan review dan payload pesanan.
+ * Parameter: item (CartItem). Return: objek { sizeName, materialName, printSideName, finishingNames }.
+ */
 function getItemDisplay(item: CartItem) {
     const size = item.product.ukuran.find(s => s.id === item.config.ukuran_id);
     const material = item.product.bahan.find(m => m.id === item.config.bahan_id);
@@ -42,16 +53,29 @@ function getItemDisplay(item: CartItem) {
     };
 }
 
+// Data rekening tujuan transfer manual (ditampilkan di langkah pembayaran).
 const BANK_ACCOUNT = { bank: 'BCA', accountNumber: '8600908473', accountName: 'Rudyanto SH' };
 
+// Urutan langkah checkout dan pilihan metode pembayaran.
 type CheckoutStep = 'address' | 'shipping' | 'payment' | 'review';
 type PaymentMethod = 'transfer' | 'cod';
 
+// Label metode pembayaran yang dikirim ke API dan ditampilkan di review.
 const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
     transfer: 'Transfer Bank Manual',
     cod: 'Bayar di Tempat',
 };
 
+/**
+ * Komponen Checkout.
+ * Props: tidak ada.
+ * State utama: currentStep (langkah aktif), addresses & selectedAddress, shippingOptions & selectedShipping,
+ *   paymentMethod, paymentProofId/Preview (bukti transfer), promoCode/promoDiscount/promoApplied, notes,
+ *   serta flag loading (isLoadingAddresses, isLoadingShipping, isUploadingProof, isApplyingPromo, isSubmitting).
+ * Alur: muat alamat -> pilih alamat -> hitung ongkir (berdasar kota/provinsi + berat) -> pilih metode bayar
+ *   (+ unggah bukti jika transfer) -> review -> submit pesanan.
+ * Dirender: pesan keranjang kosong, atau stepper + panel langkah aktif + sidebar ringkasan pesanan.
+ */
 export default function Checkout() {
     const navigate = useNavigate();
     const { addToast } = useUIStore();
@@ -78,11 +102,15 @@ export default function Checkout() {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [notes, setNotes] = useState('');
 
+    // Kalkulasi harga:
+        // subtotal = jumlah harga_total semua item; ongkir dari opsi pengiriman terpilih (0 bila belum dipilih);
+        // total = subtotal + ongkir - diskon promo. (Total final tetap dihitung/divalidasi backend.)
     const subtotal = cartItems.reduce((sum, item) => sum + item.harga_total, 0);
     const shippingCost = selectedShipping?.cost || 0;
     const discount = promoDiscount;
     const total = subtotal + shippingCost - discount;
 
+    // Saat halaman dibuka: ambil daftar alamat user; alamat utama (utama=true) dipilih otomatis, jika tidak ada pakai alamat pertama.
     useEffect(() => {
         const fetchAddresses = async () => {
             try {
@@ -106,17 +134,20 @@ export default function Checkout() {
     }, []);
 
     useEffect(() => {
+        // Muat ulang opsi ongkir setiap alamat atau langkah berubah, tapi hanya saat berada di langkah pengiriman.
         if (selectedAddress && currentStep === 'shipping') {
             fetchShippingOptions();
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [selectedAddress, currentStep]);
 
+    // Hitung opsi pengiriman. Efek di atas memanggil ini saat user masuk ke langkah 'shipping'.
     const fetchShippingOptions = async () => {
         if (!selectedAddress) return;
 
         setIsLoadingShipping(true);
         try {
+            // Panggil API ongkir dengan kota & provinsi tujuan serta total berat keranjang.
             const response = await shippingService.calculate({
                 destination_city: selectedAddress.kota,
                 destination_province: selectedAddress.provinsi,
@@ -136,15 +167,24 @@ export default function Checkout() {
         }
     };
 
+    /**
+     * Handler unggah bukti transfer.
+     * Validasi: tipe harus JPG/PNG/PDF dan ukuran maksimal 5 MB.
+     * Jika lolos -> fileService.upload(kategori 'payment_proof') -> simpan id file (dikirim saat submit)
+     * dan preview gambar (PDF tidak punya preview).
+     */
     const handleProofFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
+        // Reset input agar file yang sama bisa dipilih ulang.
         e.target.value = '';
         if (!file) return;
 
+        // Validasi tipe file.
         if (!['image/jpeg', 'image/png', 'application/pdf'].includes(file.type)) {
             addToast({ type: 'error', title: 'File Tidak Didukung', message: 'Gunakan JPG, PNG, atau PDF' });
             return;
         }
+        // Validasi ukuran maks 5 MB.
         if (file.size > 5 * 1024 * 1024) {
             addToast({ type: 'error', title: 'File Terlalu Besar', message: 'Ukuran maksimal 5 MB' });
             return;
@@ -168,11 +208,17 @@ export default function Checkout() {
         }
     };
 
+    // Hapus bukti transfer yang sudah diunggah dari state (agar bisa unggah ulang).
     const removePaymentProof = () => {
         setPaymentProofId(null);
         setPaymentProofPreview(null);
     };
 
+    /**
+     * Handler tombol Apply promo.
+     * Validasi: kode tidak boleh kosong. Kirim kode + subtotal ke promoService.validateCode;
+     * jika valid, simpan nilai diskon dan tandai promoApplied (input dikunci). Gagal -> toast error.
+     */
     const handleApplyPromo = async () => {
         if (!promoCode.trim()) return;
 
@@ -199,6 +245,12 @@ export default function Checkout() {
         }
     };
 
+    /**
+     * Handler tombol Buat Pesanan (langkah review).
+     * Validasi: (1) user harus login, (2) alamat & pengiriman wajib dipilih, dan bila transfer, bukti transfer wajib ada.
+     * Alur: susun payload orderData (data pengiriman, pembayaran, promo, catatan, daftar item) -> createOrder
+     *   -> sukses: kosongkan keranjang, toast nomor pesanan, pindah ke /akun/pesanan. Gagal: toast error.
+     */
     const handleSubmitOrder = async () => {
         if (!user) {
             addToast({
@@ -220,6 +272,7 @@ export default function Checkout() {
 
         setIsSubmitting(true);
         try {
+            // Payload pesanan sesuai format API (nama field berbahasa Indonesia); bukti transfer & kode promo hanya jika berlaku.
             const orderData = {
                 alamat_pengiriman_id: selectedAddress.id,
                 metode_pengiriman_id: selectedShipping.id,
@@ -227,6 +280,7 @@ export default function Checkout() {
                 bukti_transfer_file_id: paymentMethod === 'transfer' ? (paymentProofId ?? undefined) : undefined,
                 kode_promo: promoApplied ? promoCode : undefined,
                 catatan: notes,
+                // Setiap item keranjang dipetakan ke format item pesanan, termasuk nama pilihan dan file desain yang diunggah.
                 items: cartItems.map(item => {
                     const details = getItemDisplay(item);
                     return {
@@ -271,6 +325,7 @@ export default function Checkout() {
         }
     };
 
+    // Definisi langkah untuk stepper di bagian atas.
     const steps = [
         { key: 'address', label: 'Alamat', icon: MapPin },
         { key: 'shipping', label: 'Pengiriman', icon: Truck },
@@ -278,6 +333,7 @@ export default function Checkout() {
         { key: 'review', label: 'Review', icon: Check },
     ];
 
+    // Syarat lanjut per langkah: alamat dipilih / ongkir dipilih / (COD atau bukti transfer ada) / review selalu boleh.
     const canProceed = () => {
         switch (currentStep) {
             case 'address': return !!selectedAddress;
@@ -288,6 +344,7 @@ export default function Checkout() {
         }
     };
 
+    // Pindah ke langkah berikutnya (jika belum di langkah terakhir).
     const goNext = () => {
         const stepOrder: CheckoutStep[] = ['address', 'shipping', 'payment', 'review'];
         const currentIndex = stepOrder.indexOf(currentStep);
@@ -296,6 +353,7 @@ export default function Checkout() {
         }
     };
 
+    // Kembali ke langkah sebelumnya (jika bukan langkah pertama).
     const goBack = () => {
         const stepOrder: CheckoutStep[] = ['address', 'shipping', 'payment', 'review'];
         const currentIndex = stepOrder.indexOf(currentStep);
@@ -304,6 +362,7 @@ export default function Checkout() {
         }
     };
 
+    // Keranjang kosong: checkout tidak bisa dilakukan, tampilkan ajakan belanja.
     if (cartItems.length === 0) {
         return (
             <div className="checkout-page">
@@ -330,6 +389,7 @@ export default function Checkout() {
                     <h1>Checkout</h1>
                 </div>
 
+                {/* Stepper: klik langkah hanya bisa untuk langkah saat ini atau sebelumnya (tidak boleh melompat maju) */}
                 {/* Progress Steps */}
                 <div className="checkout-steps">
                     {steps.map((step, index) => (
@@ -357,6 +417,7 @@ export default function Checkout() {
                 <div className="checkout-content">
                     {/* Main Content */}
                     <div className="checkout-main">
+                        {/* Langkah 1 - Alamat: pilih dari alamat tersimpan; tambah alamat baru lewat halaman akun */}
                         {/* Address Step */}
                         {currentStep === 'address' && (
                             <div className="checkout-section">
@@ -406,6 +467,7 @@ export default function Checkout() {
                             </div>
                         )}
 
+                        {/* Langkah 2 - Pengiriman: pilih salah satu opsi ongkir hasil API */}
                         {/* Shipping Step */}
                         {currentStep === 'shipping' && (
                             <div className="checkout-section">
@@ -447,6 +509,7 @@ export default function Checkout() {
                             </div>
                         )}
 
+                        {/* Langkah 3 - Pembayaran: COD atau transfer manual (tampil rekening + unggah bukti transfer) */}
                         {/* Payment Step */}
                         {currentStep === 'payment' && (
                             <div className="checkout-section">
@@ -544,6 +607,7 @@ export default function Checkout() {
                             </div>
                         )}
 
+                        {/* Langkah 4 - Review: cek item, pengiriman, pembayaran, dan isi catatan sebelum membuat pesanan */}
                         {/* Review Step */}
                         {currentStep === 'review' && (
                             <div className="checkout-section">
@@ -607,6 +671,7 @@ export default function Checkout() {
                             </div>
                         )}
 
+                        {/* Tombol Kembali / Lanjutkan; di langkah review menjadi tombol Buat Pesanan */}
                         {/* Navigation Buttons */}
                         <div className="checkout-navigation">
                             {currentStep !== 'address' && (
@@ -647,6 +712,7 @@ export default function Checkout() {
                         </div>
                     </div>
 
+                    {/* Sidebar ringkasan: daftar item, kode promo, subtotal, ongkir, diskon, total */}
                     {/* Order Summary Sidebar */}
                     <div className="checkout-sidebar">
                         <div className="order-summary">
@@ -663,6 +729,7 @@ export default function Checkout() {
 
                             <div className="summary-divider"></div>
 
+                            {/* Input kode promo (otomatis huruf besar); dikunci setelah berhasil diterapkan */}
                             {/* Promo Code */}
                             <div className="promo-section">
                                 <div className="promo-input">

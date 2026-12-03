@@ -1,3 +1,8 @@
+/**
+ * CategoryForm.tsx
+ * Form tambah / edit kategori produk. Ada `id` di URL -> mode edit (data dimuat dari API),
+ * tanpa id -> mode tambah. Mendukung upload gambar dan pembuatan slug otomatis.
+ */
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
@@ -13,6 +18,7 @@ import { useUIStore } from '../../../store';
 import { ImageUploader } from '../../../components';
 import './CategoryForm.css';
 
+// Bentuk data form kategori (nama field form, berbeda dengan nama field API: name->nama, dst.)
 interface CategoryFormData {
     name: string;
     slug: string;
@@ -21,6 +27,7 @@ interface CategoryFormData {
     aktif: boolean;
 }
 
+// Nilai awal form untuk kategori baru
 const defaultFormData: CategoryFormData = {
     name: '',
     slug: '',
@@ -29,24 +36,34 @@ const defaultFormData: CategoryFormData = {
     aktif: true,
 };
 
+/**
+ * Komponen form kategori.
+ * Props: tidak ada (id dari URL lewat useParams).
+ * State: formData, isLoading (memuat data edit), isSaving (menyimpan).
+ * Alur: (edit) useEffect -> fetchCategory -> isi form; user mengisi -> handleSubmit -> validasi -> API -> navigasi.
+ */
 export default function CategoryForm() {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const { addToast } = useUIStore();
+    // true bila ada id di URL (mode edit)
     const isEdit = !!id;
 
     const [formData, setFormData] = useState<CategoryFormData>(defaultFormData);
     const [isLoading, setIsLoading] = useState(isEdit);
     const [isSaving, setIsSaving] = useState(false);
 
+    // useEffect: mode edit -> ambil data kategori dari API sekali per id
     useEffect(() => {
         if (isEdit && id) {
             fetchCategory();
         }
     }, [id, isEdit]);
 
+    // Ambil kategori dari API lalu petakan field API (nama, deskripsi, gambar) ke formData; gagal -> kembali ke daftar
     const fetchCategory = async () => {
         try {
+            // Panggilan API ambil kategori berdasarkan id
             const response = await categoryService.getCategoryById(id!);
             if (response.success) {
                 const category = response.data;
@@ -70,6 +87,10 @@ export default function CategoryForm() {
         }
     };
 
+    /**
+     * Membuat slug URL dari nama: huruf kecil, hapus simbol, spasi -> '-', rapikan '-' berulang.
+     * Contoh: "Brosur & Flyer" -> "brosur-flyer".
+     */
     const generateSlug = (name: string) => {
         return name.toLowerCase()
             .replace(/[^a-z0-9\s-]/g, '')
@@ -77,6 +98,10 @@ export default function CategoryForm() {
             .replace(/-+/g, '-');
     };
 
+    /**
+     * Handler umum input (berdasarkan atribut `name`). Checkbox -> boolean.
+     * Khusus mode tambah: mengetik nama otomatis mengisi slug.
+     */
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const { name, value, type } = e.target;
 
@@ -94,6 +119,7 @@ export default function CategoryForm() {
         }
     };
 
+    // Callback ImageUploader: simpan URL gambar (ambil elemen pertama jika array)
     const handleImageChange = (newImage: string | string[]) => {
         setFormData(prev => ({
             ...prev,
@@ -101,8 +127,10 @@ export default function CategoryForm() {
         }));
     };
 
+    // Callback upload gambar: kirim file ke API lalu kembalikan URL hasilnya (error dilempar ke uploader)
     const handleImageUpload = async (file: File): Promise<string> => {
         try {
+            // Panggilan API upload gambar ke folder 'categories'
             const response = await fileService.uploadImage(file, 'categories');
             return response.data.url;
         } catch (error) {
@@ -111,9 +139,14 @@ export default function CategoryForm() {
         }
     };
 
+    /**
+     * Handler submit: validasi nama wajib -> bentuk payload sesuai field API
+     * -> update/create sesuai mode -> toast -> kembali ke daftar.
+     */
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
+        // Validasi: nama kategori wajib diisi
         if (!formData.name) {
             addToast({
                 type: 'error',
@@ -125,6 +158,7 @@ export default function CategoryForm() {
 
         setIsSaving(true);
         try {
+            // Payload dikirim ke API dengan nama field berbahasa Indonesia
             const payload = {
                 nama: formData.name,
                 slug: formData.slug,
@@ -159,6 +193,7 @@ export default function CategoryForm() {
         }
     };
 
+    // Tampilan loading saat data edit dimuat
     if (isLoading) {
         return (
             <div className="admin-category-form">
@@ -202,6 +237,7 @@ export default function CategoryForm() {
 
             <form onSubmit={handleSubmit} className="category-form">
                 <div className="form-layout">
+                    {/* Kolom utama: nama, slug, deskripsi */}
                     <div className="form-main">
                         <div className="form-card">
                             <h3><Folder size={20} /> Informasi Kategori</h3>
@@ -243,6 +279,7 @@ export default function CategoryForm() {
                         </div>
                     </div>
 
+                    {/* Kolom samping: upload gambar dan status aktif */}
                     <div className="form-sidebar">
                         <div className="form-card">
                             <h3><ImageIcon size={20} /> Gambar Kategori</h3>

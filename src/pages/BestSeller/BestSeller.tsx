@@ -1,10 +1,19 @@
+// Peran file: halaman daftar produk best seller.
 import { Link } from 'react-router-dom';
 import { Star, ChevronRight, Loader2, Package } from 'lucide-react';
 import { useProducts } from '../../hooks';
 import { formatPrice } from '../../lib/utils';
 import './BestSeller.css';
 
+/**
+ * Halaman produk terlaris (/best-seller).
+ * Props: tidak ada. State: dari hook useProducts (data, isLoading).
+ * Alur: ambil produk dengan filter best_seller=true -> loading / kosong / grid produk.
+ * Dirender: spinner saat loading; selain itu hero + grid kartu produk (link ke /produk/:slug),
+ * 3 produk teratas diberi badge peringkat.
+ */
 export default function BestSeller() {
+    // Panggilan API: daftar produk best seller
     const { data: products, isLoading } = useProducts({ best_seller: true });
 
     if (isLoading) {
@@ -33,7 +42,7 @@ export default function BestSeller() {
                     <p>Produk-produk terlaris pilihan pelanggan kami</p>
                 </div>
 
-                {/* Products Grid */}
+                {/* Grid produk; harga = harga tier pertama, jika tidak ada pakai hargaDasar */}
                 {!products || products.length === 0 ? (
                     <div className="empty-state">
                         <Package size={64} />

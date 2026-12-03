@@ -1,3 +1,8 @@
+/**
+ * Halaman Keranjang Belanja (/keranjang).
+ * Peran: menampilkan item di keranjang (data dari useCartStore), mengubah jumlah, menghapus item,
+ * dan menampilkan ringkasan harga sebelum lanjut ke /checkout.
+ */
 import { Link } from 'react-router-dom';
 import {
     Trash2,
@@ -15,16 +20,29 @@ import { useCategories } from '../../hooks';
 import { formatPrice } from '../../lib/utils';
 import './Cart.css';
 
+/**
+ * Komponen Cart.
+ * Props: tidak ada.
+ * Data: useCartStore (items, removeItem, updateItemQuantity, getTotalPrice, getTotalWeight, clearCart),
+ *   useUIStore (addToast), useCategories (untuk nama/slug kategori tiap item).
+ * Tidak ada state lokal; semua state ada di store (keranjang).
+ * Dirender: tampilan kosong jika tidak ada item; jika ada -> daftar item + ringkasan pesanan.
+ */
 export default function Cart() {
     const { items, removeItem, updateItemQuantity, getTotalPrice, getTotalWeight, clearCart } = useCartStore();
     const { addToast } = useUIStore();
     const { data: categories } = useCategories();
 
+    /**
+     * Mengubah jumlah item. Validasi: jumlah baru tidak boleh di bawah minimum pesan produk (minQty),
+     * jika kurang perubahan diabaikan. Selain itu update ke store (harga dihitung ulang oleh store).
+     */
     const handleQuantityChange = (itemId: string, newQuantity: number, minQty: number) => {
         if (newQuantity < minQty) return;
         updateItemQuantity(itemId, newQuantity);
     };
 
+    // Hapus satu item dari keranjang lalu tampilkan toast info.
     const handleRemoveItem = (itemId: string) => {
         removeItem(itemId);
         addToast({
@@ -33,6 +51,7 @@ export default function Cart() {
         });
     };
 
+    // Format berat: >= 1000 gram ditampilkan dalam kg (1 desimal), selain itu dalam gram.
     const formatWeight = (grams: number): string => {
         if (grams >= 1000) {
             return `${(grams / 1000).toFixed(1)} kg`;
@@ -40,6 +59,7 @@ export default function Cart() {
         return `${grams} gr`;
     };
 
+    // Keranjang kosong: tampilkan ajakan belanja.
     if (items.length === 0) {
         return (
             <div className="cart-page">
@@ -60,6 +80,7 @@ export default function Cart() {
 
     return (
         <div className="cart-page">
+            {/* Breadcrumb navigasi: Beranda > Keranjang */}
             {/* Breadcrumb */}
             <div className="breadcrumb-section">
                 <div className="container">
@@ -78,9 +99,11 @@ export default function Cart() {
                 </div>
 
                 <div className="cart-grid">
+                    {/* Daftar item keranjang (kolom kiri) */}
                     {/* Cart Items */}
                     <div className="cart-items-section">
                         {items.map((item) => {
+                            // Cari nama opsi terpilih (ukuran, bahan, sisi cetak, finishing, kategori) berdasarkan id yang disimpan di config item.
                             const selectedSize = item.product.ukuran.find(s => s.id === item.config.ukuran_id);
                             const selectedMaterial = item.product.bahan.find(m => m.id === item.config.bahan_id);
                             const selectedPrintSide = item.product.sisiCetak.find(p => p.id === item.config.sisi_cetak_id);
@@ -110,6 +133,7 @@ export default function Cart() {
                                             </button>
                                         </div>
 
+                                        {/* Spesifikasi pilihan user; ukuran custom tampil jika lebar & tinggi diisi */}
                                         {/* Specifications */}
                                         <div className="cart-item-specs">
                                             <div className="spec-tag">
@@ -135,6 +159,7 @@ export default function Cart() {
                                             )}
                                         </div>
 
+                                        {/* Nama file desain yang diunggah (jika ada) */}
                                         {/* Uploaded File */}
                                         {item.uploadedFile && (
                                             <div className="cart-item-file">
@@ -143,6 +168,7 @@ export default function Cart() {
                                             </div>
                                         )}
 
+                                        {/* Kontrol jumlah: tombol -/+ berubah 50 pcs per klik, atau ketik langsung; lalu harga satuan & total item */}
                                         {/* Price and Quantity */}
                                         <div className="cart-item-footer">
                                             <div className="cart-item-quantity">
@@ -179,6 +205,7 @@ export default function Cart() {
                             );
                         })}
 
+                        {/* Tombol kosongkan seluruh keranjang */}
                         {/* Clear Cart Button */}
                         <div className="cart-actions-bottom">
                             <button
@@ -197,6 +224,7 @@ export default function Cart() {
                         </div>
                     </div>
 
+                    {/* Ringkasan pesanan (kolom kanan): subtotal, berat, ongkir dihitung saat checkout */}
                     {/* Cart Summary */}
                     <div className="cart-summary-section">
                         <div className="cart-summary-card">
@@ -205,6 +233,7 @@ export default function Cart() {
                             <div className="summary-rows">
                                 <div className="summary-row">
                                     <span>Subtotal ({items.length} item)</span>
+                                    {/* Subtotal = jumlah harga_total semua item (dihitung oleh getTotalPrice di store) */}
                                     <span>{formatPrice(getTotalPrice())}</span>
                                 </div>
                                 <div className="summary-row">
@@ -234,6 +263,7 @@ export default function Cart() {
                             </Link>
                         </div>
 
+                        {/* Kotak informasi pengiriman dan promo */}
                         {/* Info Box */}
                         <div className="cart-info-box">
                             <h4><Package size={16} /> Informasi Pengiriman</h4>

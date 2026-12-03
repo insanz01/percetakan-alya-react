@@ -1,3 +1,4 @@
+// Peran file: layout utama halaman toko (header, footer, keranjang mini) yang membungkus semua halaman publik/akun.
 import { Link, useLocation } from 'react-router-dom';
 import {
     Search,
@@ -23,10 +24,22 @@ import { useCategories, useContent } from '../../hooks';
 import { formatPrice } from '../../lib/utils';
 import './Layout.css';
 
+/** Props Layout: children = isi halaman yang dibungkus (hasil route bersarang). */
 interface LayoutProps {
     children: React.ReactNode;
 }
 
+/**
+ * Kerangka halaman toko: top bar, header (navigasi + keranjang dropdown),
+ * menu mobile, konten utama, footer, dan bottom-nav mobile.
+ * Props: children (konten halaman).
+ * State lokal: isScrolled (header berubah setelah scroll > 50px),
+ *   isCategoryDropdownOpen (dropdown kategori desktop).
+ * State global: useCartStore (item/total keranjang), useUIStore (menu mobile & keranjang),
+ *   useAuthStore (status login untuk tombol Masuk/Akun).
+ * Data API: useCategories (daftar kategori aktif), useContent (footer & kontak dari CMS).
+ * Dirender: struktur layout lengkap dengan {children} di dalam <main>.
+ */
 export default function Layout({ children }: LayoutProps) {
     const location = useLocation();
     const [isScrolled, setIsScrolled] = useState(false);
@@ -43,6 +56,7 @@ export default function Layout({ children }: LayoutProps) {
     const { data: categories } = useCategories({ active: true });
     const { footer, contact } = useContent();
 
+    // Pasang listener scroll untuk efek header; dilepas saat unmount (cleanup)
     useEffect(() => {
         const handleScroll = () => {
             setIsScrolled(window.scrollY > 50);
@@ -51,7 +65,7 @@ export default function Layout({ children }: LayoutProps) {
         return () => window.removeEventListener('scroll', handleScroll);
     }, []);
 
-    // Close mobile menu on route change
+    // Tutup menu mobile & keranjang setiap pindah halaman
     useEffect(() => {
         setMobileMenuOpen(false);
         setCartOpen(false);
@@ -59,7 +73,7 @@ export default function Layout({ children }: LayoutProps) {
 
     return (
         <div className="layout">
-            {/* Top Bar */}
+            {/* Top bar: telepon, email (dari CMS), link lokasi */}
             <div className="top-bar">
                 <div className="container">
                     <div className="top-bar-content">
@@ -83,7 +97,7 @@ export default function Layout({ children }: LayoutProps) {
                 </div>
             </div>
 
-            {/* Main Header */}
+            {/* Header utama: logo, navigasi desktop, aksi (cari, keranjang, akun) */}
             <header className={`header ${isScrolled ? 'header-scrolled' : ''}`}>
                 <div className="container">
                     <div className="header-content">
@@ -95,7 +109,7 @@ export default function Layout({ children }: LayoutProps) {
                             </span>
                         </Link>
 
-                        {/* Desktop Navigation */}
+                        {/* Navigasi desktop; class 'active' ditentukan dari location.pathname */}
                         <nav className="nav-desktop">
                             <Link to="/" className={`nav-link ${location.pathname === '/' ? 'active' : ''}`}>
                                 Beranda
@@ -160,6 +174,7 @@ export default function Layout({ children }: LayoutProps) {
                                 )}
                             </button>
 
+                            {/* Sudah login: tampilkan nama user; belum: tombol Masuk */}
                             {isAuthenticated ? (
                                 <Link to="/akun" className="header-action-btn user-btn" title="Akun Saya">
                                     <User size={20} />
@@ -182,7 +197,7 @@ export default function Layout({ children }: LayoutProps) {
                     </div>
                 </div>
 
-                {/* Cart Dropdown */}
+                {/* Dropdown mini-keranjang: maks 3 item, sisanya ringkasan "+N item lainnya" */}
                 {isCartOpen && (
                     <>
                         <div className="cart-overlay" onClick={() => setCartOpen(false)} />
@@ -258,7 +273,7 @@ export default function Layout({ children }: LayoutProps) {
                 )}
             </header>
 
-            {/* Mobile Menu */}
+            {/* Menu mobile (slide-down) + overlay penutup */}
             {isMobileMenuOpen && (
                 <>
                     <div className="mobile-overlay" onClick={() => setMobileMenuOpen(false)} />
@@ -319,12 +334,12 @@ export default function Layout({ children }: LayoutProps) {
                 </>
             )}
 
-            {/* Main Content */}
+            {/* Konten halaman */}
             <main className="main-content">
                 {children}
             </main>
 
-            {/* Footer */}
+            {/* Footer: tentang, menu cepat, kategori (6 pertama), kontak */}
             <footer className="footer">
                 <div className="container">
                     <div className="footer-grid">
@@ -405,7 +420,7 @@ export default function Layout({ children }: LayoutProps) {
                 </div>
             </footer>
 
-            {/* Mobile Bottom Navigation */}
+            {/* Navigasi bawah khusus mobile */}
             <nav className="mobile-bottom-nav">
                 <Link to="/" className={`bottom-nav-item ${location.pathname === '/' ? 'active' : ''}`}>
                     <Home size={20} />

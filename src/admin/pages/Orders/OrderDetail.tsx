@@ -1,3 +1,8 @@
+/**
+ * OrderDetail.tsx
+ * Halaman admin "Detail Pesanan": menampilkan item, file desain, catatan, info pelanggan,
+ * alamat kirim, ringkasan pembayaran, timeline; admin dapat mengubah status pesanan & pembayaran.
+ */
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
@@ -21,6 +26,7 @@ import { useUIStore } from '../../../store';
 import type { Order } from '../../../types';
 import './OrderDetail.css';
 
+// Peta status pesanan -> label, warna, dan komponen ikon (disimpan sebagai komponen agar bisa dirender dinamis)
 const statusConfig: Record<string, { label: string; color: string; icon: React.ElementType }> = {
     pending_payment: { label: 'Menunggu Pembayaran', color: 'yellow', icon: Clock },
     payment_verified: { label: 'Pembayaran Terverifikasi', color: 'blue', icon: CheckCircle },
@@ -33,6 +39,7 @@ const statusConfig: Record<string, { label: string; color: string; icon: React.E
     cancelled: { label: 'Dibatalkan', color: 'red', icon: XCircle },
 };
 
+// Peta status pembayaran -> label dan warna
 const paymentStatusConfig: Record<string, { label: string; color: string }> = {
     pending: { label: 'Menunggu', color: 'yellow' },
     paid: { label: 'Lunas', color: 'green' },
@@ -40,6 +47,12 @@ const paymentStatusConfig: Record<string, { label: string; color: string }> = {
     refunded: { label: 'Dikembalikan', color: 'gray' },
 };
 
+/**
+ * Komponen detail pesanan.
+ * Props: tidak ada (id pesanan dari URL lewat useParams).
+ * State: order (data pesanan), isLoading (memuat), isUpdating (sedang mengubah status).
+ * Alur: useEffect -> fetchOrder -> simpan ke state -> render; ubah status via dropdown -> API -> state diperbarui.
+ */
 export default function OrderDetail() {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
@@ -49,14 +62,17 @@ export default function OrderDetail() {
     const [isLoading, setIsLoading] = useState(true);
     const [isUpdating, setIsUpdating] = useState(false);
 
+    // useEffect: ambil data pesanan setiap kali id di URL berubah
     useEffect(() => {
         if (id) {
             fetchOrder();
         }
     }, [id]);
 
+    // Ambil detail pesanan dari API; gagal -> toast error & kembali ke daftar
     const fetchOrder = async () => {
         try {
+            // Panggilan API ambil pesanan berdasarkan id
             const response = await orderService.getOrderById(id!);
             if (response.success) {
                 setOrder(response.data);
@@ -73,9 +89,14 @@ export default function OrderDetail() {
         }
     };
 
+    /**
+     * Ubah status pesanan (parameter: kode status baru). Panggil API, lalu ganti state order
+     * dengan data terbaru dari server dan tampilkan toast. isUpdating menonaktifkan dropdown selama proses.
+     */
     const handleUpdateStatus = async (newStatus: string) => {
         setIsUpdating(true);
         try {
+            // Panggilan API ubah status pesanan
             const response = await orderService.updateOrderStatus(id!, newStatus);
             if (response.success) {
                 setOrder(response.data);
@@ -96,9 +117,13 @@ export default function OrderDetail() {
         }
     };
 
+    /**
+     * Ubah status pembayaran (parameter: kode status baru). Alur sama seperti handleUpdateStatus.
+     */
     const handleUpdatePaymentStatus = async (newStatus: string) => {
         setIsUpdating(true);
         try {
+            // Panggilan API ubah status pembayaran
             const response = await orderService.updatePaymentStatus(id!, newStatus);
             if (response.success) {
                 setOrder(response.data);
@@ -119,6 +144,7 @@ export default function OrderDetail() {
         }
     };
 
+    // Salin teks (nomor pesanan) ke clipboard lalu tampilkan toast
     const copyToClipboard = (text: string) => {
         navigator.clipboard.writeText(text);
         addToast({
@@ -128,6 +154,7 @@ export default function OrderDetail() {
         });
     };
 
+    // Format tanggal-jam lokal Indonesia (fungsi lokal, bukan formatDate dari lib/utils)
     const formatDate = (dateString: string) => {
         return new Date(dateString).toLocaleDateString('id-ID', {
             day: 'numeric',
@@ -138,6 +165,7 @@ export default function OrderDetail() {
         });
     };
 
+    // Tampilan loading
     if (isLoading) {
         return (
             <div className="admin-order-detail">
@@ -149,6 +177,7 @@ export default function OrderDetail() {
         );
     }
 
+    // Pesanan tidak ditemukan / gagal dimuat
     if (!order) {
         return (
             <div className="admin-order-detail">
@@ -163,6 +192,7 @@ export default function OrderDetail() {
         );
     }
 
+    // Ambil konfigurasi tampilan status; fallback ke 'pending_payment' bila kode tidak dikenal
     const status = statusConfig[order.status] || statusConfig['pending_payment'];
     const paymentStatus = paymentStatusConfig[order.status_bayar] || paymentStatusConfig['pending'];
     const StatusIcon = status.icon;
@@ -195,9 +225,9 @@ export default function OrderDetail() {
             </div>
 
             <div className="order-detail-content">
-                {/* Left Column */}
+                {/* Kolom kiri: item, file desain, catatan */}
                 <div className="order-main">
-                    {/* Order Items */}
+                    {/* Daftar item: gambar, nama produk, spesifikasi, jumlah, harga satuan & total */}
                     <div className="detail-card">
                         <div className="card-header">
                             <h3><Package size={20} /> Item Pesanan</h3>
@@ -227,7 +257,7 @@ export default function OrderDetail() {
                         </div>
                     </div>
 
-                    {/* Design Files */}
+                    {/* File desain yang diunggah pelanggan (tautan unduh), atau pesan kosong */}
                     <div className="detail-card">
                         <div className="card-header">
                             <h3><FileText size={20} /> File Desain</h3>
@@ -274,9 +304,9 @@ export default function OrderDetail() {
                     )}
                 </div>
 
-                {/* Right Column */}
+                {/* Kolom kanan: update status, pelanggan, alamat, pembayaran, timeline */}
                 <div className="order-sidebar">
-                    {/* Status Update */}
+                    {/* Dropdown ubah status pesanan & pembayaran: onChange langsung memanggil API */}
                     <div className="detail-card">
                         <div className="card-header">
                             <h3>Update Status</h3>
@@ -342,7 +372,7 @@ export default function OrderDetail() {
                         </div>
                     </div>
 
-                    {/* Payment Summary */}
+                    {/* Ringkasan pembayaran: subtotal + ongkir - diskon = total */}
                     <div className="detail-card">
                         <div className="card-header">
                             <h3><CreditCard size={18} /> Ringkasan Pembayaran</h3>
@@ -380,7 +410,7 @@ export default function OrderDetail() {
                         </div>
                     </div>
 
-                    {/* Order Timeline */}
+                    {/* Timeline: waktu dibuat dan (jika berbeda) waktu terakhir diperbarui */}
                     <div className="detail-card">
                         <div className="card-header">
                             <h3><Clock size={18} /> Timeline</h3>

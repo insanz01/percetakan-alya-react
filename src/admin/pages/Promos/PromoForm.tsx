@@ -1,3 +1,8 @@
+/**
+ * PromoForm.tsx
+ * Form tambah / edit promo. Mode ditentukan oleh parameter URL `id`:
+ * ada id -> mode edit (data dimuat dari API), tidak ada -> mode tambah.
+ */
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
@@ -12,6 +17,7 @@ import { promoService, PromoInput } from '../../../lib/promoService';
 import { useUIStore } from '../../../store';
 import './PromoForm.css';
 
+// Nilai awal form untuk promo baru
 const defaultFormData: PromoInput = {
     kode: '',
     deskripsi: '',
@@ -25,24 +31,35 @@ const defaultFormData: PromoInput = {
     aktif: true,
 };
 
+/**
+ * Komponen form promo.
+ * Props: tidak ada (id dari URL lewat useParams).
+ * State: formData (isi form), isLoading (memuat data edit), isSaving (sedang menyimpan).
+ * Alur edit: useEffect -> fetchPromo -> isi formData -> user ubah -> handleSubmit -> API update.
+ * Alur tambah: isi form -> handleSubmit -> API create -> kembali ke daftar.
+ */
 export default function PromoForm() {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const { addToast } = useUIStore();
+    // true bila ada id di URL (mode edit)
     const isEdit = !!id;
 
     const [formData, setFormData] = useState<PromoInput>(defaultFormData);
     const [isLoading, setIsLoading] = useState(isEdit);
     const [isSaving, setIsSaving] = useState(false);
 
+    // useEffect: saat mode edit, ambil data promo dari API sekali per id
     useEffect(() => {
         if (isEdit && id) {
             fetchPromo();
         }
     }, [id, isEdit]);
 
+    // Ambil satu promo dari API lalu salin ke formData; gagal -> toast error & kembali ke daftar
     const fetchPromo = async () => {
         try {
+            // Panggilan API ambil promo berdasarkan id
             const response = await promoService.getPromoById(id!);
             if (response.success) {
                 const promo = response.data;
@@ -73,6 +90,10 @@ export default function PromoForm() {
         }
     };
 
+    /**
+     * Handler umum untuk semua input (dibedakan lewat atribut `name`).
+     * checkbox -> boolean; number -> angka (kosong jadi undefined); lainnya -> string.
+     */
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         const { name, value, type } = e.target;
 
@@ -94,9 +115,14 @@ export default function PromoForm() {
         }
     };
 
+    /**
+     * Handler submit: validasi (kode & diskon > 0 wajib) -> panggil API update/create
+     * sesuai mode -> toast -> kembali ke daftar promo.
+     */
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
+        // Validasi form: kode wajib dan diskon harus lebih dari 0
         if (!formData.kode || formData.diskon <= 0) {
             addToast({
                 type: 'error',
@@ -109,6 +135,7 @@ export default function PromoForm() {
         setIsSaving(true);
         try {
             if (isEdit) {
+                // Panggilan API ubah promo
                 await promoService.updatePromo(id!, formData);
                 addToast({
                     type: 'success',
@@ -116,6 +143,7 @@ export default function PromoForm() {
                     message: 'Promo berhasil diperbarui',
                 });
             } else {
+                // Panggilan API buat promo baru
                 await promoService.createPromo(formData);
                 addToast({
                     type: 'success',
@@ -135,6 +163,7 @@ export default function PromoForm() {
         }
     };
 
+    // Tampilan loading saat data edit dimuat
     if (isLoading) {
         return (
             <div className="admin-promo-form">
@@ -178,7 +207,7 @@ export default function PromoForm() {
 
             <form onSubmit={handleSubmit} className="promo-form">
                 <div className="form-grid">
-                    {/* Basic Info */}
+                    {/* Kartu informasi dasar: kode, deskripsi, tipe & nilai diskon */}
                     <div className="form-card">
                         <h3><Tag size={20} /> Informasi Promo</h3>
 
@@ -240,7 +269,7 @@ export default function PromoForm() {
                         </div>
                     </div>
 
-                    {/* Limits */}
+                    {/* Kartu batasan: minimal beli, maksimal diskon (khusus persentase), batas penggunaan */}
                     <div className="form-card">
                         <h3><Percent size={20} /> Batasan</h3>
 
@@ -292,7 +321,7 @@ export default function PromoForm() {
                         </div>
                     </div>
 
-                    {/* Schedule */}
+                    {/* Kartu jadwal: tanggal mulai & berakhir (opsional) */}
                     <div className="form-card">
                         <h3><Calendar size={20} /> Jadwal</h3>
 
@@ -321,7 +350,7 @@ export default function PromoForm() {
                         <span className="form-hint">Kosongkan jika promo berlaku tanpa batas waktu</span>
                     </div>
 
-                    {/* Status */}
+                    {/* Kartu status aktif/nonaktif */}
                     <div className="form-card">
                         <h3>Status</h3>
 

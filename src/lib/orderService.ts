@@ -1,7 +1,16 @@
+/**
+ * orderService.ts - Service pesanan.
+ * Pelanggan: buat & lihat pesanan sendiri. Admin: kelola semua pesanan + statistik dashboard.
+ */
 import { api, ApiResponse, PaginatedResponse } from './api';
 import type { Order } from '../types';
 
 // Order filters
+/**
+ * Filter daftar pesanan (Admin): status pesanan, status_bayar (status pembayaran),
+ * pengguna_id, search, rentang tanggal (tanggal_mulai s/d tanggal_berakhir),
+ * urutan (sort_by/sort_dir), dan paginasi (per_page/page).
+ */
 export interface OrderFilters {
     status?: string;
     status_bayar?: string;
@@ -16,6 +25,12 @@ export interface OrderFilters {
 }
 
 // Order item input
+/**
+ * Satu item (produk) dalam pesanan yang dikirim ke backend.
+ * produk_id wajib; ukuran/bahan/sisi cetak/finishing adalah pilihan spesifikasi
+ * (id + nama untuk catatan); lebar/tinggi_kustom untuk ukuran bebas;
+ * jumlah, harga_satuan, harga_total; nama/tautan file desain yang diunggah.
+ */
 export interface OrderItemInput {
     produk_id: string;
     ukuran_id?: string;
@@ -41,6 +56,11 @@ export interface OrderItemInput {
 // rate table, and the promo record) so a tampered client value can't be used
 // to under-pay. metode_pengiriman_id is the shipping option's id (e.g.
 // "jne_reg") the backend uses to re-quote the cost.
+/**
+ * Data untuk membuat pesanan: id alamat, metode pengiriman & pembayaran,
+ * tipe pembayaran (opsional), kode promo (opsional), id file bukti transfer (opsional),
+ * catatan, dan daftar items. Total harga dihitung ulang backend demi keamanan.
+ */
 export interface CreateOrderRequest {
     alamat_pengiriman_id: string;
     metode_pengiriman_id: string;
@@ -53,6 +73,7 @@ export interface CreateOrderRequest {
 }
 
 // Order statistics
+/** Statistik pesanan dashboard admin: jumlah pesanan (total/hari ini/bulan ini/per status) dan pendapatan. */
 export interface OrderStatistics {
     total_orders: number;
     orders_today: number;
@@ -70,28 +91,39 @@ export const orderService = {
     // ==================== CUSTOMER ====================
 
     /**
-     * Get user's orders
+     * Mengambil pesanan milik user yang login.
+     * Endpoint: GET /my-orders
+     * @returns ApiResponse berisi array Order.
      */
     async getMyOrders(): Promise<ApiResponse<Order[]>> {
         return api.get<ApiResponse<Order[]>>('/my-orders');
     },
 
     /**
-     * Create new order
+     * Membuat pesanan baru (checkout).
+     * Endpoint: POST /orders
+     * @param data data pesanan (lihat CreateOrderRequest).
+     * @returns ApiResponse berisi Order yang dibuat.
      */
     async createOrder(data: CreateOrderRequest): Promise<ApiResponse<Order>> {
         return api.post<ApiResponse<Order>>('/orders', data);
     },
 
     /**
-     * Get order by ID
+     * Mengambil pesanan berdasarkan ID.
+     * Endpoint: GET /orders/{id}
+     * @param id id pesanan.
+     * @returns ApiResponse berisi Order.
      */
     async getOrderById(id: string): Promise<ApiResponse<Order>> {
         return api.get<ApiResponse<Order>>(`/orders/${id}`);
     },
 
     /**
-     * Get order by order number
+     * Mengambil pesanan berdasarkan nomor pesanan (mis. untuk lacak pesanan).
+     * Endpoint: GET /orders/number/{orderNumber}
+     * @param orderNumber nomor pesanan.
+     * @returns ApiResponse berisi Order.
      */
     async getOrderByNumber(orderNumber: string): Promise<ApiResponse<Order>> {
         return api.get<ApiResponse<Order>>(`/orders/number/${orderNumber}`);
@@ -100,7 +132,10 @@ export const orderService = {
     // ==================== ADMIN ====================
 
     /**
-     * Get all orders (Admin)
+     * Mengambil semua pesanan berhalaman (Admin).
+     * Endpoint: GET /admin/orders (per_page default 15)
+     * @param filters (opsional) filter.
+     * @returns PaginatedResponse berisi Order + meta halaman.
      */
     async getOrders(filters?: OrderFilters): Promise<PaginatedResponse<Order>> {
         return api.get<PaginatedResponse<Order>>('/admin/orders', {
@@ -110,7 +145,12 @@ export const orderService = {
     },
 
     /**
-     * Update order status (Admin)
+     * Mengubah status pesanan (Admin), bisa sekaligus mengisi nomor resi.
+     * Endpoint: PUT /admin/orders/{id}/status
+     * @param id id pesanan.
+     * @param status status baru.
+     * @param trackingNumber (opsional) nomor resi pengiriman (dikirim sebagai nomor_resi).
+     * @returns ApiResponse berisi Order terbaru.
      */
     async updateOrderStatus(id: string, status: string, trackingNumber?: string): Promise<ApiResponse<Order>> {
         return api.put<ApiResponse<Order>>(`/admin/orders/${id}/status`, {
@@ -120,7 +160,11 @@ export const orderService = {
     },
 
     /**
-     * Update payment status (Admin)
+     * Mengubah status pembayaran (Admin), mis. setelah bukti transfer diverifikasi.
+     * Endpoint: PUT /admin/orders/{id}/payment-status
+     * @param id id pesanan.
+     * @param paymentStatus status bayar baru (dikirim sebagai status_bayar).
+     * @returns ApiResponse berisi Order terbaru.
      */
     async updatePaymentStatus(id: string, paymentStatus: string): Promise<ApiResponse<Order>> {
         return api.put<ApiResponse<Order>>(`/admin/orders/${id}/payment-status`, {
@@ -129,14 +173,19 @@ export const orderService = {
     },
 
     /**
-     * Get order statistics (Admin)
+     * Mengambil statistik pesanan untuk dashboard (Admin).
+     * Endpoint: GET /admin/dashboard/stats
+     * @returns ApiResponse berisi OrderStatistics.
      */
     async getStatistics(): Promise<ApiResponse<OrderStatistics>> {
         return api.get<ApiResponse<OrderStatistics>>('/admin/dashboard/stats');
     },
 
     /**
-     * Get recent orders for dashboard (Admin)
+     * Mengambil pesanan terbaru untuk dashboard (Admin).
+     * Endpoint: GET /admin/dashboard/recent-orders?limit={limit}
+     * @param limit jumlah maksimal (default 10).
+     * @returns ApiResponse berisi array RecentOrder.
      */
     async getRecentOrders(limit: number = 10): Promise<ApiResponse<RecentOrder[]>> {
         return api.get<ApiResponse<RecentOrder[]>>('/admin/dashboard/recent-orders', { limit });
@@ -144,6 +193,11 @@ export const orderService = {
 };
 
 // Recent order type for dashboard
+/**
+ * Ringkasan satu pesanan di tabel "pesanan terbaru" dashboard:
+ * nomor, nama & email pelanggan, produk, jumlah item & kuantitas,
+ * total, status pesanan, status bayar, waktu dibuat.
+ */
 export interface RecentOrder {
     id: string;
     nomor_pesanan: string;

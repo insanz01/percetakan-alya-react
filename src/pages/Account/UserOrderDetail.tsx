@@ -1,3 +1,7 @@
+/**
+ * Halaman Detail Pesanan milik user (/akun/pesanan/:id).
+ * Peran: menampilkan status, item, alamat, ringkasan pembayaran, dan timeline satu pesanan.
+ */
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
@@ -21,6 +25,7 @@ import { useUIStore } from '../../store';
 import type { Order } from '../../types';
 import './UserOrderDetail.css';
 
+// Pemetaan status pesanan -> label, warna badge, ikon, dan deskripsi singkat untuk user.
 const statusConfig: Record<string, { label: string; color: string; icon: React.ElementType; description: string }> = {
     pending_payment: {
         label: 'Menunggu Pembayaran',
@@ -78,6 +83,13 @@ const statusConfig: Record<string, { label: string; color: string; icon: React.E
     },
 };
 
+/**
+ * Komponen UserOrderDetail.
+ * Props: tidak ada (id pesanan dari URL lewat useParams).
+ * State: order (data pesanan), isLoading.
+ * Alur: ambil id dari URL -> fetch pesanan -> simpan ke state -> render detail.
+ * Dirender: spinner / 'Pesanan Tidak Ditemukan' / halaman detail lengkap.
+ */
 export default function UserOrderDetail() {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
@@ -86,12 +98,17 @@ export default function UserOrderDetail() {
     const [order, setOrder] = useState<Order | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
+    // Ambil pesanan setiap kali id di URL berubah.
     useEffect(() => {
         if (id) {
             fetchOrder();
         }
     }, [id]);
 
+    /**
+     * Mengambil detail pesanan dari API (orderService.getOrderById) lalu menyimpannya ke state.
+     * Jika gagal: toast error dan kembali ke daftar pesanan.
+     */
     const fetchOrder = async () => {
         try {
             const response = await orderService.getOrderById(id!);
@@ -110,6 +127,7 @@ export default function UserOrderDetail() {
         }
     };
 
+    // Menyalin nomor pesanan ke clipboard dan memberi notifikasi toast.
     const copyToClipboard = (text: string) => {
         navigator.clipboard.writeText(text);
         addToast({
@@ -119,6 +137,7 @@ export default function UserOrderDetail() {
         });
     };
 
+    // Format tanggal + jam gaya Indonesia (mis. 3 Desember 2026 10.30).
     const formatDate = (dateString: string) => {
         return new Date(dateString).toLocaleDateString('id-ID', {
             day: 'numeric',
@@ -129,6 +148,7 @@ export default function UserOrderDetail() {
         });
     };
 
+    // Loading: spinner.
     if (isLoading) {
         return (
             <div className="user-order-detail">
@@ -142,6 +162,7 @@ export default function UserOrderDetail() {
         );
     }
 
+    // Data tidak ada (mis. gagal/kosong): tampilkan pesan dan tombol kembali.
     if (!order) {
         return (
             <div className="user-order-detail">
@@ -158,6 +179,7 @@ export default function UserOrderDetail() {
         );
     }
 
+    // Pilih konfigurasi status sesuai status pesanan (default: pending_payment).
     const status = statusConfig[order.status] || statusConfig['pending_payment'];
     const StatusIcon = status.icon;
 
@@ -181,6 +203,7 @@ export default function UserOrderDetail() {
                     </div>
                 </div>
 
+                {/* Kartu status: ikon, label, dan deskripsi sesuai status pesanan */}
                 {/* Status Card */}
                 <div className={`status-card status-${status.color}`}>
                     <StatusIcon size={32} />
@@ -193,6 +216,7 @@ export default function UserOrderDetail() {
                 <div className="order-content">
                     {/* Main Content */}
                     <div className="order-main">
+                        {/* Daftar item: gambar, nama produk, spesifikasi (ukuran/bahan/sisi cetak), qty, harga total */}
                         {/* Order Items */}
                         <div className="detail-section">
                             <h3><Package size={20} /> Item Pesanan</h3>
@@ -220,6 +244,7 @@ export default function UserOrderDetail() {
                             </div>
                         </div>
 
+                        {/* Alamat pengiriman (snapshot alamat di pesanan) */}
                         {/* Shipping Info */}
                         <div className="detail-section">
                             <h3><MapPin size={20} /> Alamat Pengiriman</h3>
@@ -233,6 +258,7 @@ export default function UserOrderDetail() {
                             </div>
                         </div>
 
+                        {/* Catatan pesanan, hanya muncul jika diisi */}
                         {/* Notes */}
                         {order.catatan && (
                             <div className="detail-section">
@@ -244,6 +270,7 @@ export default function UserOrderDetail() {
 
                     {/* Sidebar */}
                     <div className="order-sidebar">
+                        {/* Ringkasan pembayaran: total = subtotal + ongkir - diskon (nilai dihitung backend); baris diskon hanya jika > 0 */}
                         {/* Payment Summary */}
                         <div className="summary-card">
                             <h3>Ringkasan Pembayaran</h3>
@@ -274,6 +301,7 @@ export default function UserOrderDetail() {
                             </div>
                         </div>
 
+                        {/* Timeline: saat ini hanya menampilkan waktu pesanan dibuat */}
                         {/* Timeline */}
                         <div className="timeline-card">
                             <h3><Clock size={18} /> Timeline</h3>

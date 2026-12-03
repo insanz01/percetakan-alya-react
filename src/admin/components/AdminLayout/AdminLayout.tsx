@@ -1,3 +1,9 @@
+/**
+ * AdminLayout.tsx
+ * Kerangka (layout) seluruh halaman admin: sidebar menu, header (notifikasi & profil),
+ * dan area konten. Halaman anak (Dashboard, Produk, dll) ditampilkan lewat <Outlet />.
+ * Juga berfungsi sebagai "route guard": admin yang belum login dialihkan ke /admin/login.
+ */
 import { useState, useMemo, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate, Navigate } from 'react-router-dom';
 import {
@@ -26,13 +32,15 @@ import '../../styles/admin-shared.css';
 
 
 
-// Default admin user
+// Data admin cadangan bila localStorage kosong / rusak
 const defaultAdminUser = {
     nama: 'Admin Semanggi Print',
     email: 'rudygrafika@gmail.com',
     role: 'Super Admin',
 };
 
+// Daftar menu sidebar. `exact` = aktif hanya jika path persis sama;
+// `superAdmin` = menu hanya tampil untuk peran Super Admin.
 const menuItems = [
     { path: '/admin', icon: <LayoutDashboard size={20} />, label: 'Dashboard', exact: true },
     { path: '/admin/products', icon: <Package size={20} />, label: 'Produk' },
@@ -44,6 +52,14 @@ const menuItems = [
     { path: '/admin/settings', icon: <Settings size={20} />, label: 'Pengaturan' },
 ];
 
+/**
+ * Komponen layout admin.
+ * Props: tidak ada (anak halaman dirender via <Outlet />).
+ * State: isSidebarOpen (sidebar mobile), isProfileOpen & isNotificationOpen (dropdown),
+ *        notifications (data contoh/dummy, belum dari API).
+ * Alur: ambil data admin dari localStorage -> filter menu sesuai peran -> cek login
+ *       -> render sidebar + header + <Outlet />.
+ */
 export default function AdminLayout() {
     const location = useLocation();
     const navigate = useNavigate();
@@ -51,7 +67,7 @@ export default function AdminLayout() {
     const [isProfileOpen, setIsProfileOpen] = useState(false);
     const [isNotificationOpen, setIsNotificationOpen] = useState(false);
 
-    // Sample notifications data
+    // Data notifikasi contoh (statis, belum terhubung ke backend)
     const [notifications, setNotifications] = useState([
         {
             id: '1',
@@ -79,8 +95,10 @@ export default function AdminLayout() {
         }
     ]);
 
+    // Jumlah notifikasi belum dibaca -> tampil di badge lonceng
     const unreadCount = notifications.filter(n => !n.read).length;
 
+    // Tandai satu notifikasi sebagai dibaca (berdasarkan id)
     const markAsRead = (id: string) => {
         setNotifications(prev =>
             prev.map(notif =>
@@ -89,13 +107,15 @@ export default function AdminLayout() {
         );
     };
 
+    // Tandai semua notifikasi sebagai dibaca
     const markAllAsRead = () => {
         setNotifications(prev =>
             prev.map(notif => ({ ...notif, read: true }))
         );
     };
 
-    // Get admin user from localStorage or use default
+    // Ambil data admin dari localStorage (disimpan saat login); useMemo agar hanya dibaca sekali.
+    // Jika gagal/tidak ada, pakai data default.
     const adminUser = useMemo(() => {
         try {
             const stored = localStorage.getItem('adminUser');
@@ -113,9 +133,11 @@ export default function AdminLayout() {
         return defaultAdminUser;
     }, []);
 
+    // Filter menu: item bertanda superAdmin hanya untuk Super Admin
     const isSuperAdmin = authService.isSuperAdmin();
     const visibleMenu = menuItems.filter(item => !item.superAdmin || isSuperAdmin);
 
+    // Penentu menu aktif: exact -> path harus sama; selain itu cukup diawali path menu
     const isActive = (path: string, exact?: boolean) => {
         if (exact) {
             return location.pathname === path;
@@ -123,12 +145,14 @@ export default function AdminLayout() {
         return location.pathname.startsWith(path);
     };
 
+    // Logout: hapus sesi admin lalu kembali ke halaman login
     const handleLogout = () => {
         authService.adminLogout();
         navigate('/admin/login');
     };
 
-    // Close dropdowns when clicking outside
+    // useEffect: pasang listener klik global untuk menutup dropdown notifikasi/profil
+    // saat klik di luarnya; listener dilepas saat cleanup agar tidak bocor.
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
             const target = event.target as HTMLElement;
@@ -149,7 +173,7 @@ export default function AdminLayout() {
     }, [isNotificationOpen, isProfileOpen]);
 
 
-    // Route guard: only an authenticated admin may view the panel.
+    // Route guard: hanya admin yang sudah login boleh melihat panel (hook di atas tetap dipanggil dulu)
     if (!authService.isAdminLoggedIn()) {
         return <Navigate to="/admin/login" replace />;
     }
@@ -164,7 +188,7 @@ export default function AdminLayout() {
                 />
             )}
 
-            {/* Sidebar */}
+            {/* Sidebar: logo, daftar menu (sesuai peran), tombol lihat website & keluar */}
             <aside className={`admin-sidebar ${isSidebarOpen ? 'open' : ''}`}>
                 <div className="sidebar-header">
                     <Link to="/admin" className="admin-logo">
@@ -211,7 +235,7 @@ export default function AdminLayout() {
 
             {/* Main Content */}
             <div className="admin-main">
-                {/* Top Header */}
+                {/* Header atas: judul halaman, lonceng notifikasi, dropdown profil */}
                 <header className="admin-header">
                     <div className="header-left">
                         <button
@@ -322,7 +346,7 @@ export default function AdminLayout() {
                     </div>
                 </header>
 
-                {/* Page Content */}
+                {/* Tempat halaman anak dirender sesuai route */}
                 <main className="admin-content">
                     <Outlet />
                 </main>

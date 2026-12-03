@@ -1,12 +1,21 @@
+// Peran file: komponen notifikasi pop-up global (dipasang sekali di App.tsx).
 import { X, CheckCircle, AlertCircle, AlertTriangle, Info } from 'lucide-react';
 import { useUIStore } from '../../store';
 import './Toast.css';
 
+/**
+ * Menampilkan daftar notifikasi (toast) global.
+ * Props: tidak ada. State: toasts (array) dan removeToast dari useUIStore (Zustand).
+ * Alur: jika tidak ada toast, tidak render apa pun; jika ada, tiap toast ditampilkan
+ * dengan ikon sesuai type dan tombol tutup. Toast ditambah dari halaman lain lewat store.
+ * Dirender: div.toast-container berisi kartu toast (judul, pesan opsional, tombol tutup).
+ */
 export default function Toast() {
     const { toasts, removeToast } = useUIStore();
 
     if (toasts.length === 0) return null;
 
+    // Pilih ikon berdasarkan jenis toast (success/error/warning, selain itu info)
     const getIcon = (type: string) => {
         switch (type) {
             case 'success':
@@ -31,6 +40,7 @@ export default function Toast() {
                         <p className="toast-title">{toast.title}</p>
                         {toast.message && <p className="toast-message">{toast.message}</p>}
                     </div>
+                    {/* Tombol tutup manual */}
                     <button
                         className="toast-close"
                         onClick={() => removeToast(toast.id)}

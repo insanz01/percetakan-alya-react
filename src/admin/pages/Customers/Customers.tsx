@@ -1,13 +1,27 @@
+/**
+ * Customers.tsx
+ * Halaman admin "Manajemen Pelanggan": menampilkan daftar pelanggan (data dari API)
+ * dalam tabel, dengan pencarian berdasarkan nama/email. Hanya baca (read-only).
+ */
 import { useState, useMemo } from 'react';
 import { Search, Mail, Phone, Loader2 } from 'lucide-react';
 import { useCustomers } from '../../../hooks';
 import { formatDate } from '../../../lib/utils';
 import './Customers.css';
 
+/**
+ * Komponen halaman daftar pelanggan.
+ * Props: tidak ada.
+ * State: searchQuery (kata kunci pencarian).
+ * Alur: useCustomers() ambil data dari API -> useMemo filter sesuai searchQuery
+ *       -> render loading / tabel pelanggan.
+ */
 export default function Customers() {
     const [searchQuery, setSearchQuery] = useState('');
+    // Hook custom: fetch daftar pelanggan dari API; isLoading true selama data belum datang
     const { data: apiCustomers, isLoading } = useCustomers();
 
+    // Filter di sisi klien (nama/email, tidak peka huruf besar-kecil); dihitung ulang hanya jika data/query berubah
     const customers = useMemo(() => {
         const customerList = apiCustomers || [];
 
@@ -20,6 +34,7 @@ export default function Customers() {
         return customerList;
     }, [apiCustomers, searchQuery]);
 
+    // Tampilan loading saat data belum siap
     if (isLoading) {
         return (
             <div className="admin-customers">
@@ -55,7 +70,7 @@ export default function Customers() {
                 </div>
             </div>
 
-            {/* Customers Table */}
+            {/* Tabel pelanggan: avatar inisial, kontak, jumlah pesanan, status aktif, tanggal bergabung */}
             <div className="customers-table-card">
                 <div className="table-wrapper">
                     <table className="data-table">

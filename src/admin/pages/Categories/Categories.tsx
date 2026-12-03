@@ -1,3 +1,8 @@
+/**
+ * Categories.tsx
+ * Halaman admin "Manajemen Kategori": daftar kategori produk dalam bentuk kartu,
+ * dengan pencarian, tombol tambah/edit, dan hapus (dengan dialog konfirmasi).
+ */
 import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -15,19 +20,32 @@ import ConfirmDialog from '../../components/ConfirmDialog';
 import type { ProductCategory } from '../../../types';
 import './Categories.css';
 
+/**
+ * Komponen halaman daftar kategori.
+ * Props: tidak ada.
+ * State: searchQuery, deletingId (id yang sedang dihapus), categoryToDelete (kategori menunggu konfirmasi).
+ * Alur hapus: klik Hapus -> cek jumlah produk -> buka ConfirmDialog -> konfirmasi -> panggil API -> refetch.
+ */
 export default function Categories() {
     const [searchQuery, setSearchQuery] = useState('');
+    // Fetch kategori dari API; refetch dipakai untuk memuat ulang setelah hapus
     const { data: categories, isLoading, refetch: refetchCategories } = useCategories();
+    // Store global untuk menampilkan notifikasi (toast)
     const { addToast } = useUIStore();
     const [deletingId, setDeletingId] = useState<string | null>(null);
     const [categoryToDelete, setCategoryToDelete] = useState<ProductCategory | null>(null);
 
+    // Filter nama kategori berdasarkan kata kunci (tidak peka huruf besar-kecil)
     const filteredCategories = useMemo(() => {
         return (categories || []).filter(cat =>
             cat.nama.toLowerCase().includes(searchQuery.toLowerCase())
         );
     }, [categories, searchQuery]);
 
+    /**
+     * Handler tombol Hapus. Validasi: kategori yang masih punya produk tidak boleh dihapus
+     * (tampilkan toast peringatan). Jika kosong, buka dialog konfirmasi.
+     */
     const handleDeleteCategory = (category: ProductCategory) => {
         if ((category.productCount ?? 0) > 0) {
             addToast({
@@ -41,11 +59,16 @@ export default function Categories() {
         setCategoryToDelete(category);
     };
 
+    /**
+     * Dijalankan saat user menekan konfirmasi di dialog: panggil API hapus,
+     * tampilkan toast sukses/gagal, muat ulang daftar, lalu tutup dialog.
+     */
     const confirmDeleteCategory = async () => {
         if (!categoryToDelete) return;
 
         setDeletingId(categoryToDelete.id);
         try {
+            // Panggilan API hapus kategori
             await categoryService.deleteCategory(categoryToDelete.id);
             addToast({ type: 'success', title: 'Kategori dihapus', message: categoryToDelete.nama });
             refetchCategories();
@@ -61,6 +84,7 @@ export default function Categories() {
         }
     };
 
+    // Tampilan loading
     if (isLoading) {
         return (
             <div className="admin-categories">
@@ -100,7 +124,7 @@ export default function Categories() {
                 </div>
             </div>
 
-            {/* Categories Grid */}
+            {/* Grid kartu kategori: gambar, ikon, nama, deskripsi, jumlah produk, aksi edit/hapus */}
             <div className="categories-grid">
                 {filteredCategories.map((category) => (
                     <div key={category.id} className="category-card">
@@ -136,6 +160,7 @@ export default function Categories() {
                 ))}
             </div>
 
+            {/* Keadaan kosong bila hasil pencarian tidak ada */}
             {filteredCategories.length === 0 && (
                 <div className="empty-state">
                     <Grid3X3 size={48} />
@@ -144,6 +169,7 @@ export default function Categories() {
                 </div>
             )}
 
+            {/* Dialog konfirmasi hapus: tampil bila categoryToDelete terisi */}
             <ConfirmDialog
                 open={!!categoryToDelete}
                 title="Hapus Kategori"

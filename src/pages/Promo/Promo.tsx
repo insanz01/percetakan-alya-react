@@ -1,3 +1,4 @@
+// Peran file: halaman promo; produk diskon dari API, banner/countdown masih data contoh.
 import { Link } from 'react-router-dom';
 import {
     ChevronRight,
@@ -13,11 +14,22 @@ import { formatPrice } from '../../lib/utils';
 import type { Product } from '../../types';
 import './Promo.css';
 
+/**
+ * Halaman promo (/promo).
+ * Props: tidak ada. State: tidak ada; data produk dari useProducts (data).
+ * Alur: ambil produk aktif -> saring yang promo=true. Banner kode promo dan hitung mundur
+ *   adalah DATA STATIS/DUMMY (hardcode), bukan dari API.
+ * Dirender: hero + countdown, kartu kode promo, grid produk diskon (PromoProductCard),
+ *   info promo, dan form berlangganan (belum terhubung ke backend).
+ */
 export default function Promo() {
+    // Panggilan API: semua produk aktif
     const { data: allProducts } = useProducts({ active: true });
 
+    // Hanya produk yang sedang promo
     const promoProducts = (allProducts || []).filter(p => p.promo);
 
+    // Catatan: nilai countdown di bawah tetap (tidak berjalan), hanya contoh tampilan
     // Calculate countdown (dummy - 3 days from now)
     const endDate = new Date();
     endDate.setDate(endDate.getDate() + 3);
@@ -27,6 +39,7 @@ export default function Promo() {
     const countdownMinutes = 45;
     const countdownSeconds = 30;
 
+    // Data banner kode promo (statis/hardcode untuk tampilan)
     const promoBanners = [
         {
             title: 'Promo Akhir Tahun',
@@ -111,7 +124,7 @@ export default function Promo() {
                 </div>
             </section>
 
-            {/* Promo Banners */}
+            {/* Kartu kode promo (dari array promoBanners) */}
             <section className="promo-banners-section py-12">
                 <div className="container">
                     <div className="section-header">
@@ -144,7 +157,7 @@ export default function Promo() {
                 </div>
             </section>
 
-            {/* Promo Products */}
+            {/* Produk diskon: grid jika ada, kalau tidak tampil pesan kosong */}
             <section className="promo-products-section py-12">
                 <div className="container">
                     <div className="section-header">
@@ -202,7 +215,7 @@ export default function Promo() {
                 </div>
             </section>
 
-            {/* CTA Section */}
+            {/* CTA berlangganan: input email belum punya handler (hanya tampilan) */}
             <section className="promo-cta-section">
                 <div className="container">
                     <div className="promo-cta">
@@ -228,6 +241,14 @@ export default function Promo() {
     );
 }
 
+/**
+ * Kartu produk diskon.
+ * Props: product (Product). State: tidak ada.
+ * Alur: harga sekarang = harga per unit tier terakhir; harga asli dihitung mundur dari
+ *   persen promo: asli = sekarang / (1 - persen/100).
+ * Catatan: mengasumsikan tierJumlah tidak kosong (jika kosong akan error).
+ * Dirender: link ke detail produk dengan gambar, badge diskon, harga coret & harga akhir.
+ */
 function PromoProductCard({ product }: { product: Product }) {
     const lowestPrice = product.tierJumlah[product.tierJumlah.length - 1].pricePerUnit;
     const originalPrice = lowestPrice / (1 - (product.persenPromo || 0) / 100);

@@ -1,6 +1,12 @@
+/**
+ * ConfirmDialog.tsx
+ * Dialog konfirmasi (modal) yang dipakai ulang di halaman admin, terutama sebelum menghapus data.
+ */
 import { AlertTriangle, Loader2, X } from 'lucide-react';
 import './ConfirmDialog.css';
 
+// Props dialog: open = tampil/tidak; variant menentukan warna (danger = merah);
+// isLoading menonaktifkan tombol saat proses berjalan.
 interface ConfirmDialogProps {
     open: boolean;
     title: string;
@@ -13,6 +19,12 @@ interface ConfirmDialogProps {
     onCancel: () => void;
 }
 
+/**
+ * Komponen dialog konfirmasi (stateless: semua kendali lewat props).
+ * Props: open, title, message, confirmLabel ('Hapus'), cancelLabel ('Batal'),
+ *        variant ('danger'), isLoading (false), onConfirm, onCancel.
+ * Dirender: null jika open=false; selain itu overlay + kotak dialog dengan 2 tombol.
+ */
 export default function ConfirmDialog({
     open,
     title,
@@ -24,9 +36,11 @@ export default function ConfirmDialog({
     onConfirm,
     onCancel,
 }: ConfirmDialogProps) {
+    // Tidak tampil bila belum dibuka
     if (!open) return null;
 
     return (
+        // Klik overlay = batal; klik di dalam kotak dihentikan (stopPropagation) agar dialog tidak tertutup
         <div className="modal-overlay confirm-dialog-overlay" onClick={onCancel}>
             <div className="confirm-dialog" onClick={(e) => e.stopPropagation()}>
                 <button className="modal-close-btn confirm-dialog-close" onClick={onCancel}>

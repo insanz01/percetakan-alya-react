@@ -1,3 +1,8 @@
+/**
+ * Orders.tsx
+ * Halaman admin "Manajemen Pesanan": daftar pesanan dari API, dengan pencarian
+ * (nomor pesanan / nama pelanggan) dan filter status. Detail dibuka di OrderDetail.
+ */
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -17,6 +22,7 @@ import { useOrders } from '../../../hooks';
 import { formatPrice, formatDate } from '../../../lib/utils';
 import './Orders.css';
 
+// Peta status pesanan (kode dari backend) -> label Indonesia, warna badge, dan ikon
 const statusConfig: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
     pending_payment: { label: 'Menunggu Bayar', color: 'yellow', icon: <Clock size={14} /> },
     payment_verified: { label: 'Dibayar', color: 'blue', icon: <CheckCircle size={14} /> },
@@ -29,6 +35,7 @@ const statusConfig: Record<string, { label: string; color: string; icon: React.R
     cancelled: { label: 'Dibatalkan', color: 'red', icon: <XCircle size={14} /> },
 };
 
+// Peta status pembayaran -> label dan warna badge
 const paymentStatusConfig: Record<string, { label: string; color: string }> = {
     pending: { label: 'Belum Bayar', color: 'yellow' },
     paid: { label: 'Lunas', color: 'green' },
@@ -36,13 +43,21 @@ const paymentStatusConfig: Record<string, { label: string; color: string }> = {
     refunded: { label: 'Refund', color: 'gray' },
 };
 
+/**
+ * Komponen halaman daftar pesanan.
+ * Props: tidak ada.
+ * State: searchQuery, statusFilter ('all' atau kode status), activeDropdown (id baris yang menunya terbuka).
+ * Alur: useOrders() fetch (maks 100 data) -> filter di klien -> render tabel; tombol mata -> navigasi ke detail.
+ */
 export default function Orders() {
     const navigate = useNavigate();
+    // Fetch pesanan dari API lewat hook custom
     const { data: orders, isLoading } = useOrders({ per_page: 100 });
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState('all');
     const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
 
+    // Filter: cocok kata kunci (no. pesanan / nama user) DAN cocok status terpilih
     const filteredOrders = (orders || []).filter(order => {
         const query = searchQuery.toLowerCase();
         const matchesSearch = order.nomor_pesanan.toLowerCase().includes(query) ||
@@ -51,10 +66,12 @@ export default function Orders() {
         return matchesSearch && matchesStatus;
     });
 
+    // Pindah ke halaman detail pesanan
     const viewOrder = (id: string) => {
         navigate(`/admin/orders/${id}`);
     };
 
+    // Tampilan loading
     if (isLoading) {
         return (
             <div className="admin-orders">
@@ -103,7 +120,7 @@ export default function Orders() {
                 </div>
             </div>
 
-            {/* Orders Table */}
+            {/* Tabel pesanan: tiap baris memakai statusConfig/paymentStatusConfig untuk badge */}
             <div className="orders-table-card">
                 <div className="table-wrapper">
                     <table className="data-table">
@@ -120,6 +137,7 @@ export default function Orders() {
                             </tr>
                         </thead>
                         <tbody>
+                            {/* Fallback bila status tidak dikenal: tampilkan kode aslinya, warna abu-abu */}
                             {filteredOrders.map((order) => {
                                 const firstItem = order.items?.[0];
                                 const status = statusConfig[order.status] || { label: order.status, color: 'gray', icon: <Clock size={14} /> };
@@ -200,6 +218,7 @@ export default function Orders() {
                     </table>
                 </div>
 
+                {/* Keadaan kosong bila tidak ada hasil */}
                 {filteredOrders.length === 0 && (
                     <div className="empty-state">
                         <ShoppingCart size={48} />

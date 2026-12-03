@@ -1,3 +1,9 @@
+/**
+ * Content.tsx
+ * Halaman admin "Kelola Konten" (khusus Super Admin): mengedit konten publik website
+ * (banner hero, keunggulan, halaman Tentang & FAQ, kontak, footer) dalam 5 tab.
+ * Data dimuat dari & disimpan ke API pengaturan (grup 'content').
+ */
 import { useState, useEffect } from 'react';
 import {
     Save,
@@ -24,8 +30,14 @@ import {
     type FooterContent,
 } from '../../../lib/content';
 
-// Reusable editor for a list of plain strings (paragraphs, mission, address lines).
+/**
+ * Editor daftar string yang dipakai ulang (paragraf, misi, baris alamat).
+ * Props: label (judul), items (array string), onChange (kirim array baru ke induk),
+ *        textarea (true -> tiap baris berupa textarea).
+ * Dirender: satu input per item + tombol hapus, dan tombol "Tambah". Tidak menyimpan state sendiri.
+ */
 function StringListEditor({ label, items, onChange, textarea }: { label: string; items: string[]; onChange: (v: string[]) => void; textarea?: boolean }) {
+    // Ubah item ke-i saja (immutable: map membuat array baru)
     const set = (i: number, val: string) => onChange(items.map((v, x) => x === i ? val : v));
     return (
         <div className="form-group">
@@ -43,14 +55,16 @@ function StringListEditor({ label, items, onChange, textarea }: { label: string;
     );
 }
 
-// Contact fields that hold a plain string (addressLines is edited separately)
+// Nama field kontak bertipe string biasa (addressLines diedit terpisah karena berupa array)
 type ContactTextField = 'address' | 'phone' | 'email' | 'whatsapp' | 'hours' | 'addressTitle' | 'maps' | 'mapsLink';
 import { useUIStore } from '../../../store';
 import { ImageUploader } from '../../../components/ImageUploader';
 import './Content.css';
 
+// ID tab yang tersedia
 type TabId = 'hero' | 'features' | 'pages' | 'contact' | 'footer';
 
+// Daftar tab: id, label, dan ikon
 const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
     { id: 'hero', label: 'Hero / Banner', icon: <ImageIcon size={18} /> },
     { id: 'features', label: 'Keunggulan', icon: <Sparkles size={18} /> },
@@ -59,11 +73,19 @@ const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
     { id: 'footer', label: 'Footer', icon: <LayoutIcon size={18} /> },
 ];
 
+// Upload gambar ke API (folder 'design'); mengembalikan URL untuk disimpan di konten
 async function uploadImage(file: File): Promise<string> {
     const res = await fileService.upload(file, 'design');
     return res.data.url;
 }
 
+/**
+ * Komponen halaman kelola konten.
+ * Props: tidak ada.
+ * State: activeTab, content (seluruh konten situs dalam satu objek), isLoading, isSaving.
+ * Alur: cek Super Admin -> useEffect fetch pengaturan -> parseContent -> simpan ke state
+ *       -> user edit (state diubah immutable) -> handleSave kirim semua ke API.
+ */
 export default function Content() {
     const { addToast } = useUIStore();
     const [activeTab, setActiveTab] = useState<TabId>('hero');
@@ -71,12 +93,16 @@ export default function Content() {
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
 
+    // Hak akses: hanya Super Admin
     const isSuperAdmin = authService.isSuperAdmin();
 
+    // useEffect: jika Super Admin, ambil pengaturan grup 'content' dari API lalu parse ke state;
+    // gagal -> tetap pakai konten default + toast peringatan
     useEffect(() => {
         if (!isSuperAdmin) { setIsLoading(false); return; }
         (async () => {
             try {
+                // Panggilan API ambil pengaturan konten
                 const res = await settingService.getSettingsByGroup('content');
                 if (res.success && res.data) {
                     setContent(parseContent(res.data));
@@ -89,9 +115,14 @@ export default function Content() {
         })();
     }, [isSuperAdmin]);
 
+    /**
+     * Simpan seluruh konten: susun daftar pasangan key-value (tiap bagian disimpan sebagai satu setting)
+     * lalu kirim sekaligus ke API; tampilkan toast sukses/gagal.
+     */
     const handleSave = async () => {
         setIsSaving(true);
         try {
+            // Satu setting per bagian konten
             const settings = [
                 { key: KEYS.hero_banners, value: content.hero_banners },
                 { key: KEYS.features, value: content.features },
@@ -100,6 +131,7 @@ export default function Content() {
                 { key: KEYS.contact, value: content.contact },
                 { key: KEYS.footer, value: content.footer },
             ];
+            // Panggilan API simpan banyak setting sekaligus
             const res = await settingService.updateSettings(settings);
             if (res.success) {
                 addToast({ type: 'success', title: 'Tersimpan', message: 'Konten berhasil diperbarui.' });
@@ -113,6 +145,7 @@ export default function Content() {
         }
     };
 
+    // Bukan Super Admin -> tampilkan pesan akses ditolak
     if (!isSuperAdmin) {
         return (
             <div className="admin-content-page">
@@ -126,6 +159,7 @@ export default function Content() {
         );
     }
 
+    // Tampilan loading
     if (isLoading) {
         return (
             <div className="admin-content-page">
@@ -134,7 +168,8 @@ export default function Content() {
         );
     }
 
-    // ---- generic list helpers ----
+    // ---- helper pembaruan state (selalu membuat salinan baru, tidak mengubah state langsung) ----
+    // setList: ganti satu daftar (hero_banners / features / faq); setAbout: ubah sebagian isi bagian "Tentang"
     const setList = <K extends 'hero_banners' | 'features' | 'faq'>(key: K, list: ContentState[K]) =>
         setContent(prev => ({ ...prev, [key]: list }));
 
@@ -163,7 +198,7 @@ export default function Content() {
             </div>
 
             <div className="content-body admin-card">
-                {/* HERO / BANNER */}
+                {/* Tab Hero: daftar banner (judul, subjudul, tombol, gambar); hapus per banner via filter, ubah via map */}
                 {activeTab === 'hero' && (
                     <div className="content-section">
                         {content.hero_banners.map((b, i) => (
@@ -202,7 +237,7 @@ export default function Content() {
                     </div>
                 )}
 
-                {/* FEATURES */}
+                {/* Tab Keunggulan: daftar judul + deskripsi */}
                 {activeTab === 'features' && (
                     <div className="content-section">
                         {content.features.map((f, i) => (
@@ -229,7 +264,7 @@ export default function Content() {
                     </div>
                 )}
 
-                {/* STATIC PAGES: About + FAQ */}
+                {/* Tab Halaman Statis: bagian Tentang (hero, statistik, cerita, visi-misi, nilai) dan FAQ */}
                 {activeTab === 'pages' && (
                     <div className="content-section">
                         <h3 className="subsection-title">Tentang — Hero</h3>
@@ -337,7 +372,7 @@ export default function Content() {
                     </div>
                 )}
 
-                {/* CONTACT */}
+                {/* Tab Kontak: field teks dibuat dari array [field, label] lalu di-map; ditambah alamat detail & peta */}
                 {activeTab === 'contact' && (
                     <div className="content-section">
                         <div className="grid-2">
@@ -367,7 +402,7 @@ export default function Content() {
                     </div>
                 )}
 
-                {/* FOOTER */}
+                {/* Tab Footer: deskripsi dan tautan media sosial */}
                 {activeTab === 'footer' && (
                     <div className="content-section">
                         <div className="form-group">

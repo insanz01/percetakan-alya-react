@@ -1,6 +1,11 @@
+/**
+ * contactService.ts - Service formulir kontak ("Hubungi Kami").
+ * Publik: kirim pesan. Admin: lihat, ubah status, hapus, statistik.
+ */
 import { api, ApiResponse } from './api';
 
 // Contact form data
+/** Data yang diisi pengunjung di form kontak (phone opsional). */
 export interface ContactFormData {
     name: string;
     email: string;
@@ -10,6 +15,11 @@ export interface ContactFormData {
 }
 
 // Contact message (admin view)
+/**
+ * Pesan kontak yang tersimpan (tampilan admin).
+ * status: new (baru), read (dibaca), replied (dibalas), archived (diarsipkan).
+ * admin_notes: catatan admin; replied_at: waktu dibalas.
+ */
 export interface ContactMessage {
     id: string;
     name: string;
@@ -25,6 +35,7 @@ export interface ContactMessage {
 }
 
 // Contact statistics
+/** Jumlah pesan per status, plus pesan hari ini dan minggu ini (untuk dashboard admin). */
 export interface ContactStatistics {
     total: number;
     new: number;
@@ -38,7 +49,10 @@ export interface ContactStatistics {
 // Contact Service
 export const contactService = {
     /**
-     * Submit contact form (Public)
+     * Mengirim pesan dari form kontak (Publik, tanpa login).
+     * Endpoint: POST /contact
+     * @param data isi formulir.
+     * @returns ApiResponse berisi id pesan.
      */
     async submit(data: ContactFormData): Promise<ApiResponse<{ id: string }>> {
         return api.post<ApiResponse<{ id: string }>>('/contact', data);
@@ -47,7 +61,10 @@ export const contactService = {
     // ==================== ADMIN ====================
 
     /**
-     * Get all messages (Admin)
+     * Mengambil daftar pesan (Admin).
+     * Endpoint: GET /admin/contact-messages
+     * @param filters (opsional) status, search, page, per_page.
+     * @returns ApiResponse berisi array ContactMessage.
      */
     async getMessages(filters?: {
         status?: string;
@@ -59,14 +76,22 @@ export const contactService = {
     },
 
     /**
-     * Get single message (Admin)
+     * Mengambil satu pesan (Admin).
+     * Endpoint: GET /admin/contact-messages/{id}
+     * @param id id pesan.
+     * @returns ApiResponse berisi ContactMessage.
      */
     async getMessage(id: string): Promise<ApiResponse<ContactMessage>> {
         return api.get<ApiResponse<ContactMessage>>(`/admin/contact-messages/${id}`);
     },
 
     /**
-     * Update message status (Admin)
+     * Mengubah status pesan dan catatan admin (Admin).
+     * Endpoint: PUT /admin/contact-messages/{id}/status
+     * @param id id pesan.
+     * @param status status baru (new/read/replied/archived).
+     * @param adminNotes (opsional) catatan admin.
+     * @returns ApiResponse berisi pesan terbaru.
      */
     async updateStatus(id: string, status: string, adminNotes?: string): Promise<ApiResponse<ContactMessage>> {
         return api.put<ApiResponse<ContactMessage>>(`/admin/contact-messages/${id}/status`, {
@@ -76,14 +101,19 @@ export const contactService = {
     },
 
     /**
-     * Delete message (Admin)
+     * Menghapus pesan (Admin).
+     * Endpoint: DELETE /admin/contact-messages/{id}
+     * @param id id pesan.
+     * @returns ApiResponse tanpa data (null).
      */
     async deleteMessage(id: string): Promise<ApiResponse<null>> {
         return api.delete<ApiResponse<null>>(`/admin/contact-messages/${id}`);
     },
 
     /**
-     * Get statistics (Admin)
+     * Mengambil statistik pesan (Admin).
+     * Endpoint: GET /admin/contact-messages/stats
+     * @returns ApiResponse berisi ContactStatistics.
      */
     async getStatistics(): Promise<ApiResponse<ContactStatistics>> {
         return api.get<ApiResponse<ContactStatistics>>('/admin/contact-messages/stats');

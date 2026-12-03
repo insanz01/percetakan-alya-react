@@ -1,3 +1,8 @@
+/**
+ * Halaman Kategori (/kategori dan /kategori/:slug).
+ * Peran: tanpa slug -> daftar semua kategori; dengan slug -> detail satu kategori + produk di dalamnya.
+ * Terdiri dari komponen: Category (pemilih tampilan), AllCategories, CategoryDetail, ProductCard.
+ */
 import { useParams, Link } from 'react-router-dom';
 import { ChevronRight, Star, Clock, Filter, SortDesc, Loader2 } from 'lucide-react';
 import { useCategories, useCategory, useProductsByCategory } from '../../hooks';
@@ -5,9 +10,14 @@ import { formatPrice } from '../../lib/utils';
 import type { Product } from '../../types';
 import './Category.css';
 
+/**
+ * Komponen Category (router sederhana).
+ * Membaca slug dari URL; tidak ada slug -> <AllCategories />, ada -> <CategoryDetail slug />.
+ */
 export default function Category() {
     const { slug } = useParams<{ slug: string }>();
 
+    // Tidak ada slug di URL: tampilkan semua kategori.
     // If no slug, show all categories
     if (!slug) {
         return <AllCategories />;
@@ -16,6 +26,10 @@ export default function Category() {
     return <CategoryDetail slug={slug} />;
 }
 
+/**
+ * AllCategories: daftar semua kategori aktif.
+ * Data: useCategories({ active: true }). Alur: fetch -> spinner saat loading -> grid kartu kategori (tautan ke /kategori/:slug).
+ */
 // All Categories View
 function AllCategories() {
     const { data: categories, isLoading } = useCategories({ active: true });
@@ -65,11 +79,18 @@ function AllCategories() {
     );
 }
 
+/**
+ * CategoryDetail: detail satu kategori beserta produknya.
+ * Props: slug (string) - slug kategori dari URL.
+ * Data: useCategory(slug) dan useProductsByCategory(slug).
+ * Alur: fetch keduanya -> loading jika salah satu belum selesai -> 'tidak ditemukan' jika kategori kosong -> render header + grid produk.
+ */
 // Category Detail View
 function CategoryDetail({ slug }: { slug: string }) {
     const { data: category, isLoading: categoryLoading } = useCategory(slug, true);
     const { data: products, isLoading: productsLoading } = useProductsByCategory(slug);
 
+    // Loading gabungan: tunggu kategori DAN produk.
     const isLoading = categoryLoading || productsLoading;
 
     if (isLoading) {
@@ -97,6 +118,7 @@ function CategoryDetail({ slug }: { slug: string }) {
         );
     }
 
+    // Pastikan selalu array agar aman di-map.
     const productList = products || [];
 
     return (
@@ -114,6 +136,7 @@ function CategoryDetail({ slug }: { slug: string }) {
                 </div>
             </div>
 
+            {/* Header kategori: gambar latar, ikon, nama, deskripsi, jumlah produk */}
             {/* Category Header */}
             <div className="category-header" style={{ backgroundImage: `url(${category.gambar})` }}>
                 <div className="category-header-overlay" />
@@ -129,6 +152,7 @@ function CategoryDetail({ slug }: { slug: string }) {
 
             {/* Products */}
             <div className="container py-12">
+                {/* Toolbar: jumlah produk. Tombol Filter/Urutkan belum berfungsi (belum ada handler) */}
                 {/* Toolbar */}
                 <div className="products-toolbar">
                     <div className="toolbar-left">
@@ -146,6 +170,7 @@ function CategoryDetail({ slug }: { slug: string }) {
                     </div>
                 </div>
 
+                {/* Grid produk; jika kosong tampilkan pesan */}
                 {/* Products Grid */}
                 {productList.length > 0 ? (
                     <div className="products-grid">
@@ -166,7 +191,13 @@ function CategoryDetail({ slug }: { slug: string }) {
     );
 }
 
+/**
+ * ProductCard: kartu satu produk.
+ * Props: product (Product).
+ * Dirender: tautan ke /produk/:slug berisi gambar, badge (Best Seller / persen promo), nama, estimasi, min. pesan, harga mulai dari.
+ */
 function ProductCard({ product }: { product: Product }) {
+    // Harga terendah: harga satuan pada tier jumlah terakhir (diasumsikan tier terbesar = termurah); fallback ke hargaDasar, lalu 0.
     const lowestPrice = product.tierJumlah?.[product.tierJumlah.length - 1]?.pricePerUnit || product.hargaDasar || 0;
 
     return (

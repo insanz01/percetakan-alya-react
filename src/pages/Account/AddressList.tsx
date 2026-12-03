@@ -1,3 +1,7 @@
+/**
+ * Halaman Daftar Alamat Pengiriman (/akun/alamat).
+ * Peran: CRUD alamat user (lihat, tambah, ubah, hapus) lewat API /addresses, form di dalam modal.
+ */
 import { useState, useEffect } from 'react';
 import {
     MapPin,
@@ -13,6 +17,7 @@ import { useUIStore } from '../../store';
 import { api, ApiResponse } from '../../lib/api';
 import './AddressList.css';
 
+// Bentuk data alamat dari API (utama = alamat default).
 interface ShippingAddress {
     id: string;
     nama_penerima: string;
@@ -24,6 +29,14 @@ interface ShippingAddress {
     utama: boolean;
 }
 
+/**
+ * Komponen AddressList.
+ * Props: tidak ada.
+ * State: addresses (daftar), isLoading, showModal (modal terbuka), editingAddress (null = mode tambah),
+ *   isSaving, formData (isi form).
+ * Alur: fetch daftar -> render kartu -> tombol tambah/edit membuka modal -> submit POST/PUT -> fetch ulang.
+ * Dirender: spinner / state kosong / kartu alamat + modal form.
+ */
 export default function AddressList() {
     const { addToast } = useUIStore();
     const [addresses, setAddresses] = useState<ShippingAddress[]>([]);
@@ -41,10 +54,12 @@ export default function AddressList() {
         utama: false,
     });
 
+    // Saat mount: muat daftar alamat.
     useEffect(() => {
         fetchAddresses();
     }, []);
 
+    // GET /addresses -> simpan ke state addresses. Gagal -> toast error.
     const fetchAddresses = async () => {
         try {
             const response = await api.get<ApiResponse<ShippingAddress[]>>('/addresses');
@@ -62,6 +77,10 @@ export default function AddressList() {
         }
     };
 
+    /**
+     * Membuka modal. Dengan parameter address -> mode edit (form diisi data lama);
+     * tanpa parameter -> mode tambah (form dikosongkan).
+     */
     const handleOpenModal = (address?: ShippingAddress) => {
         if (address) {
             setEditingAddress(address);
@@ -89,11 +108,13 @@ export default function AddressList() {
         setShowModal(true);
     };
 
+    // Menutup modal dan menghapus status edit.
     const handleCloseModal = () => {
         setShowModal(false);
         setEditingAddress(null);
     };
 
+    // Handler umum input form; checkbox memakai nilai checked, lainnya memakai value.
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         const { name, value, type } = e.target;
         setFormData(prev => ({
@@ -102,6 +123,11 @@ export default function AddressList() {
         }));
     };
 
+    /**
+     * Submit form alamat.
+     * Mode edit -> PUT /addresses/:id; mode tambah -> POST /addresses.
+     * Validasi dasar memakai atribut 'required' di input HTML. Sukses -> tutup modal & muat ulang daftar.
+     */
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsSaving(true);
@@ -135,6 +161,7 @@ export default function AddressList() {
         }
     };
 
+    // Hapus alamat: minta konfirmasi dulu (confirm), lalu DELETE /addresses/:id dan muat ulang daftar.
     const handleDelete = async (id: string) => {
         if (!confirm('Apakah Anda yakin ingin menghapus alamat ini?')) return;
 
@@ -155,6 +182,7 @@ export default function AddressList() {
         }
     };
 
+    // Daftar provinsi untuk dropdown.
     const provinces = [
         'Aceh', 'Bali', 'Banten', 'Bengkulu', 'DI Yogyakarta', 'DKI Jakarta',
         'Gorontalo', 'Jambi', 'Jawa Barat', 'Jawa Tengah', 'Jawa Timur',
@@ -168,6 +196,7 @@ export default function AddressList() {
         'Sumatera Selatan', 'Sumatera Utara',
     ];
 
+    // Loading: spinner.
     if (isLoading) {
         return (
             <div className="address-list">
@@ -189,6 +218,7 @@ export default function AddressList() {
                 </button>
             </div>
 
+            {/* Jika belum ada alamat tampilkan state kosong, jika ada tampilkan kartu */}
             {addresses.length === 0 ? (
                 <div className="empty-state">
                     <MapPin size={64} />
@@ -240,6 +270,7 @@ export default function AddressList() {
                 </div>
             )}
 
+            {/* Modal form tambah/edit alamat; klik overlay menutup, klik isi modal tidak (stopPropagation) */}
             {/* Modal */}
             {showModal && (
                 <div className="modal-overlay" onClick={handleCloseModal}>
@@ -323,6 +354,7 @@ export default function AddressList() {
                                     required
                                 >
                                     <option value="">Pilih Provinsi</option>
+                                    {/* Opsi provinsi dari array provinces */}
                                     {provinces.map(prov => (
                                         <option key={prov} value={prov}>{prov}</option>
                                     ))}

@@ -1,10 +1,16 @@
+/**
+ * Settings.tsx
+ * Halaman admin "Pengaturan" dengan 5 tab (Umum, Kontak, Notifikasi, Tampilan, Keamanan).
+ * CATATAN: saat ini hanya antarmuka (UI). Tombol "Simpan Perubahan" belum terhubung ke API,
+ * dan sebagian besar input memakai defaultValue statis.
+ */
 import { useState } from 'react';
 import { Save, Store, Globe, Mail, Phone, MapPin, Bell, Shield, Palette } from 'lucide-react';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import './Settings.css';
 
-// Toolbar untuk editor deskripsi
+// Konfigurasi toolbar editor teks kaya (ReactQuill) untuk deskripsi toko
 const quillModules = {
     toolbar: [
         [{ header: [2, 3, false] }],
@@ -14,6 +20,12 @@ const quillModules = {
     ],
 };
 
+/**
+ * Komponen halaman pengaturan.
+ * Props: tidak ada.
+ * State: activeTab (tab yang tampil), storeDescription (HTML dari editor ReactQuill).
+ * Alur: klik tab -> ubah activeTab -> render bagian yang sesuai (conditional rendering).
+ */
 export default function Settings() {
     const [activeTab, setActiveTab] = useState('general');
     const [storeDescription, setStoreDescription] = useState(
@@ -31,7 +43,7 @@ export default function Settings() {
             </div>
 
             <div className="settings-container">
-                {/* Tabs */}
+                {/* Tombol tab: mengubah activeTab */}
                 <div className="settings-tabs">
                     <button
                         className={`settings-tab ${activeTab === 'general' ? 'active' : ''}`}
@@ -70,8 +82,9 @@ export default function Settings() {
                     </button>
                 </div>
 
-                {/* Content */}
+                {/* Isi tab: hanya satu section yang dirender sesuai activeTab */}
                 <div className="settings-content">
+                    {/* Tab Umum: nama, tagline, URL, email, deskripsi (editor rich text) */}
                     {activeTab === 'general' && (
                         <div className="settings-section">
                             <div className="section-header">
@@ -142,6 +155,7 @@ export default function Settings() {
                         </div>
                     )}
 
+                    {/* Tab Kontak: email, telepon, WhatsApp, alamat */}
                     {activeTab === 'contact' && (
                         <div className="settings-section">
                             <div className="section-header">
@@ -203,6 +217,7 @@ export default function Settings() {
                         </div>
                     )}
 
+                    {/* Tab Notifikasi: saklar (toggle) email, belum menyimpan state */}
                     {activeTab === 'notifications' && (
                         <div className="settings-section">
                             <div className="section-header">
@@ -251,6 +266,7 @@ export default function Settings() {
                         </div>
                     )}
 
+                    {/* Tab Tampilan: placeholder, fitur belum tersedia */}
                     {activeTab === 'appearance' && (
                         <div className="settings-section">
                             <div className="section-header">
@@ -266,6 +282,7 @@ export default function Settings() {
                         </div>
                     )}
 
+                    {/* Tab Keamanan: form ganti password (belum ada validasi/pengiriman) */}
                     {activeTab === 'security' && (
                         <div className="settings-section">
                             <div className="section-header">

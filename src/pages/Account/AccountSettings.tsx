@@ -1,3 +1,7 @@
+/**
+ * Halaman Pengaturan Akun (/akun/pengaturan).
+ * Peran: tiga tab - Profil (ubah nama/telepon), Password (ganti password), Notifikasi (toggle preferensi).
+ */
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -14,17 +18,27 @@ import { authService } from '../../lib/authService';
 import { useUIStore } from '../../store';
 import './AccountSettings.css';
 
+// Bentuk data form profil.
 interface ProfileForm {
     nama: string;
     telepon: string;
 }
 
+// Bentuk data form ganti password (nama field sesuai yang diminta API).
 interface PasswordForm {
     current_password: string;
     password: string;
     password_confirmation: string;
 }
 
+/**
+ * Komponen AccountSettings.
+ * Props: tidak ada.
+ * State: activeTab (tab aktif), isLoading (loading awal), isSaving (sedang submit),
+ *   profileForm, passwordForm, showPasswords (tampil/sembunyi password), notifications (toggle).
+ * Alur: fetch profil -> isi form -> user edit -> submit ke API -> toast hasil.
+ * Dirender: spinner, lalu header + tab + panel form sesuai tab aktif.
+ */
 export default function AccountSettings() {
     const { addToast } = useUIStore();
 
@@ -55,10 +69,12 @@ export default function AccountSettings() {
         newsletter: true,
     });
 
+    // Saat mount: isi form profil dengan data user saat ini.
     useEffect(() => {
         fetchProfile();
     }, []);
 
+    // Ambil profil dari API dan isi profileForm (telepon kosong -> string kosong). Gagal -> toast error.
     const fetchProfile = async () => {
         try {
             const response = await authService.getProfile();
@@ -79,16 +95,22 @@ export default function AccountSettings() {
         }
     };
 
+    // Handler input profil: update field sesuai atribut name input.
     const handleProfileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
         setProfileForm(prev => ({ ...prev, [name]: value }));
     };
 
+    // Handler input password: update field sesuai atribut name input.
     const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
         setPasswordForm(prev => ({ ...prev, [name]: value }));
     };
 
+    /**
+     * Submit form profil: kirim profileForm ke API updateProfile.
+     * isSaving mencegah klik ganda; hasil ditampilkan lewat toast.
+     */
     const handleProfileSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsSaving(true);
@@ -112,9 +134,15 @@ export default function AccountSettings() {
         }
     };
 
+    /**
+     * Submit form ganti password.
+     * Validasi klien: (1) password baru harus sama dengan konfirmasi, (2) minimal 8 karakter.
+     * Jika lolos -> API changePassword, lalu form dikosongkan.
+     */
     const handlePasswordSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
+        // Validasi 1: konfirmasi harus sama.
         if (passwordForm.password !== passwordForm.password_confirmation) {
             addToast({
                 type: 'error',
@@ -124,6 +152,7 @@ export default function AccountSettings() {
             return;
         }
 
+        // Validasi 2: panjang minimal 8 karakter.
         if (passwordForm.password.length < 8) {
             addToast({
                 type: 'error',
@@ -159,6 +188,7 @@ export default function AccountSettings() {
         }
     };
 
+    // Toggle preferensi notifikasi. Catatan: hanya state lokal, tidak dikirim ke API (tidak tersimpan permanen).
     const handleNotificationChange = (key: keyof typeof notifications) => {
         setNotifications(prev => ({
             ...prev,
@@ -171,6 +201,7 @@ export default function AccountSettings() {
         });
     };
 
+    // Loading: spinner.
     if (isLoading) {
         return (
             <div className="account-settings">
@@ -197,6 +228,7 @@ export default function AccountSettings() {
                 </div>
 
                 <div className="settings-content">
+                    {/* Tombol tab: mengubah activeTab */}
                     {/* Tabs */}
                     <div className="settings-tabs">
                         <button
@@ -224,6 +256,7 @@ export default function AccountSettings() {
 
                     {/* Content */}
                     <div className="settings-panel">
+                        {/* Panel tab Profil: form nama & telepon */}
                         {/* Profile Tab */}
                         {activeTab === 'profile' && (
                             <form onSubmit={handleProfileSubmit} className="settings-form">
@@ -272,6 +305,7 @@ export default function AccountSettings() {
                             </form>
                         )}
 
+                        {/* Panel tab Password: tiap kolom punya tombol lihat/sembunyikan lewat showPasswords */}
                         {/* Password Tab */}
                         {activeTab === 'password' && (
                             <form onSubmit={handlePasswordSubmit} className="settings-form">
@@ -360,6 +394,7 @@ export default function AccountSettings() {
                             </form>
                         )}
 
+                        {/* Panel tab Notifikasi: tiga toggle checkbox */}
                         {/* Notifications Tab */}
                         {activeTab === 'notifications' && (
                             <div className="settings-form">

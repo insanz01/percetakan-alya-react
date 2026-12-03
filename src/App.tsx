@@ -1,3 +1,4 @@
+// Peran file: root aplikasi. Berisi daftar semua route (publik, akun, admin) dan komponen global.
 import { useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import Layout from './components/Layout';
@@ -43,7 +44,26 @@ import PromoForm from './admin/pages/Promos/PromoForm';
 import Settings from './admin/pages/Settings';
 import Content from './admin/pages/Content';
 
+/**
+ * Komponen root aplikasi: mendefinisikan seluruh routing (react-router-dom v6).
+ *
+ * Props: tidak ada.
+ * State: tidak ada lokal; memakai useAuthStore (status login) dan useUIStore (modal/toast).
+ * Alur:
+ *  1. useEffect mendaftarkan handler "401 Unauthorized" ke lib/api.
+ *  2. Router memilih route berdasarkan URL. Urutan: route auth (tanpa Layout),
+ *     route admin (AdminLayout), lalu route toko publik/akun (dibungkus Layout).
+ *  3. Toast dan SessionExpiredModal dirender global di luar Routes.
+ * Catatan route yang dilindungi:
+ *  - Tidak ada komponen ProtectedRoute di file ini. Perlindungan dilakukan di dalam
+ *    komponen tujuan: AdminLayout (/admin/*, redirect ke /admin/login via <Navigate>)
+ *    Account (/akun/*, navigate('/login') bila belum login), dan Checkout (cek user
+ *    saat membuat pesanan). Server juga tetap
+ *    memvalidasi token (respons 401 memicu handler di bawah).
+ * Dirender: <Router> berisi semua <Routes>, Toast, dan SessionExpiredModal.
+ */
 function App() {
+    // Saat API membalas 401 (token kadaluarsa): reset status login & tampilkan modal "Sesi Berakhir"
     useEffect(() => {
         setUnauthorizedHandler(() => {
             useAuthStore.setState({ user: null, isAuthenticated: false });
@@ -54,12 +74,12 @@ function App() {
     return (
         <Router>
             <Routes>
-                {/* Auth routes (no layout) */}
+                {/* Route autentikasi (tanpa Layout/navbar): login, daftar, lupa password */}
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
                 <Route path="/lupa-password" element={<ResetPassword />} />
 
-                {/* Admin routes */}
+                {/* Route admin: /admin/login publik; /admin/* memakai AdminLayout (area terlindungi, anak route tampil lewat <Outlet/>) */}
                 <Route path="/admin/login" element={<AdminLogin />} />
                 <Route path="/admin" element={<AdminLayout />}>
                     <Route index element={<Dashboard />} />
@@ -79,7 +99,7 @@ function App() {
                     <Route path="settings" element={<Settings />} />
                 </Route>
 
-                {/* Main routes with layout */}
+                {/* Route toko: path="*" menangkap semua URL sisanya, lalu Routes bersarang dirender di dalam Layout (header+footer) */}
                 <Route path="*" element={
                     <Layout>
                         <Routes>
@@ -107,7 +127,7 @@ function App() {
                             <Route path="/kontak" element={<Contact />} />
                             <Route path="/faq" element={<FAQ />} />
 
-                            {/* User Account */}
+                            {/* Akun pengguna (butuh login; dicek di dalam halamannya) */}
                             <Route path="/akun" element={<Account />} />
                             <Route path="/akun/pesanan" element={<OrderHistory />} />
                             <Route path="/akun/pesanan/:id" element={<UserOrderDetail />} />
@@ -118,7 +138,7 @@ function App() {
                             <Route path="/privacy" element={<Privacy />} />
                             <Route path="/terms" element={<Terms />} />
 
-                            {/* 404 */}
+                            {/* 404: path="*" jika tidak ada route yang cocok */}
                             <Route path="*" element={
                                 <div className="container py-16">
                                     <div style={{
@@ -143,7 +163,7 @@ function App() {
                 } />
             </Routes>
 
-            {/* Global Toast */}
+            {/* Toast global (notifikasi sukses/error di semua halaman) */}
             <Toast />
 
             {/* Session expired -> prompt re-login */}

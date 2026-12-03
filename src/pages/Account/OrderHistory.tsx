@@ -1,3 +1,7 @@
+/**
+ * Halaman Riwayat Pesanan (/akun/pesanan).
+ * Peran: menampilkan daftar pesanan milik user, dengan pencarian dan filter status.
+ */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -16,6 +20,7 @@ import { useMyOrders } from '../../hooks';
 import { formatPrice } from '../../lib/utils';
 import './OrderHistory.css';
 
+// Pemetaan kode status pesanan dari backend -> label Indonesia, warna badge, dan ikon.
 const statusConfig: Record<string, { label: string; color: string; icon: React.ElementType }> = {
     pending_payment: { label: 'Menunggu Pembayaran', color: 'yellow', icon: Clock },
     payment_verified: { label: 'Pembayaran Terverifikasi', color: 'blue', icon: CheckCircle },
@@ -28,11 +33,20 @@ const statusConfig: Record<string, { label: string; color: string; icon: React.E
     cancelled: { label: 'Dibatalkan', color: 'red', icon: XCircle },
 };
 
+/**
+ * Komponen OrderHistory.
+ * Props: tidak ada.
+ * Data: hook useMyOrders() -> orders, isLoading, error.
+ * State: searchQuery (kata kunci), filterStatus (status terpilih, 'all' = semua).
+ * Alur: ambil pesanan -> filter di sisi klien -> render kartu pesanan.
+ * Dirender: spinner / pesan error / state kosong / daftar kartu pesanan.
+ */
 export default function OrderHistory() {
     const { data: orders, isLoading, error } = useMyOrders();
     const [searchQuery, setSearchQuery] = useState('');
     const [filterStatus, setFilterStatus] = useState<string>('all');
 
+    // Filter di klien: cocok jika kata kunci ada di nomor pesanan ATAU nama produk, DAN status sesuai pilihan.
     const filteredOrders = orders?.filter(order => {
         const matchesSearch =
             order.nomor_pesanan?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -43,6 +57,7 @@ export default function OrderHistory() {
         return matchesSearch && matchesStatus;
     });
 
+    // Format tanggal pendek gaya Indonesia (mis. 3 Des 2026).
     const formatDate = (dateString: string) => {
         return new Date(dateString).toLocaleDateString('id-ID', {
             day: 'numeric',
@@ -51,6 +66,7 @@ export default function OrderHistory() {
         });
     };
 
+    // Loading: tampilkan spinner.
     if (isLoading) {
         return (
             <div className="order-history">
@@ -62,6 +78,7 @@ export default function OrderHistory() {
         );
     }
 
+    // Error: tampilkan pesan error dari hook.
     if (error) {
         return (
             <div className="order-history">
@@ -79,6 +96,7 @@ export default function OrderHistory() {
                 <h1>Riwayat Pesanan</h1>
             </div>
 
+            {/* Kolom pencarian dan dropdown filter status */}
             {/* Filters */}
             <div className="order-filters">
                 <div className="search-box">
@@ -106,6 +124,7 @@ export default function OrderHistory() {
                 </div>
             </div>
 
+            {/* Daftar pesanan; jika kosong tampilkan ajakan belanja */}
             {/* Order List */}
             {!filteredOrders || filteredOrders.length === 0 ? (
                 <div className="empty-state">
@@ -119,6 +138,7 @@ export default function OrderHistory() {
             ) : (
                 <div className="order-list">
                     {filteredOrders.map(order => {
+                        // Ambil konfigurasi status; jika status tak dikenal, pakai 'pending_payment' sebagai default.
                         const status = statusConfig[order.status] || statusConfig['pending_payment'];
                         const StatusIcon = status.icon;
 
@@ -139,6 +159,7 @@ export default function OrderHistory() {
                                 </div>
 
                                 <div className="order-items">
+                                    {/* Hanya tampilkan 2 produk pertama; sisanya diringkas di bawah. */}
                                     {order.items?.slice(0, 2).map((item, index) => (
                                         <div key={index} className="order-item">
                                             <img

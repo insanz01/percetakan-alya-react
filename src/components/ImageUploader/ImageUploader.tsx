@@ -1,7 +1,17 @@
+// Peran file: komponen reusable upload gambar (dipakai terutama di form admin produk/kategori/promo).
 import { useState, useRef, useCallback } from 'react';
 import { Upload, Link, X, Image as ImageIcon, Loader2, Check } from 'lucide-react';
 import './ImageUploader.css';
 
+/**
+ * Props ImageUploader:
+ * - value: URL gambar saat ini (string, atau array jika multiple)
+ * - onChange: dipanggil dengan nilai baru (string / string[])
+ * - onUpload: fungsi upload file -> mengembalikan URL hasil upload (tanpa ini upload file tidak jalan)
+ * - multiple, maxImages: izinkan banyak gambar dan batas jumlahnya
+ * - accept, maxSizeMB: tipe MIME yang diizinkan dan batas ukuran file
+ * - placeholder, className, disabled: tampilan/kontrol
+ */
 export interface ImageUploaderProps {
     value?: string | string[];
     onChange: (value: string | string[]) => void;
@@ -15,6 +25,12 @@ export interface ImageUploaderProps {
     disabled?: boolean;
 }
 
+/**
+ * Komponen input gambar: upload file (klik / drag & drop) atau tempel URL.
+ * State: mode (tab upload/url), urlInput, isUploading, error, isDragging; fileInputRef = input file tersembunyi.
+ * Alur: validasi (tipe, ukuran, jumlah) -> onUpload(file) -> onChange(URL baru).
+ * Dirender: preview gambar + tombol hapus, area upload/URL, pesan error, penghitung gambar.
+ */
 export default function ImageUploader({
     value,
     onChange,
@@ -34,9 +50,15 @@ export default function ImageUploader({
     const [isDragging, setIsDragging] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
+    // Seragamkan value menjadi array agar logika single/multiple sama; ini bukan state
     // Normalize value to array for internal use
     const images = Array.isArray(value) ? value : value ? [value] : [];
 
+    /**
+     * Handler pemilihan file (dari input atau drop): validasi tipe & ukuran,
+     * cek batas jumlah, upload lewat onUpload, lalu panggil onChange.
+     * Mode single hanya memproses file pertama.
+     */
     const handleFileSelect = useCallback(async (files: FileList | null) => {
         if (!files || files.length === 0 || !onUpload) return;
 
@@ -46,6 +68,7 @@ export default function ImageUploader({
         for (let i = 0; i < files.length; i++) {
             const file = files[i];
 
+            // Validasi form: tipe file harus cocok dengan accept
             // Validate file type
             if (!accept.split(',').some(type => file.type.match(type.trim()))) {
                 setError(`Tipe file tidak didukung: ${file.name}`);
@@ -58,6 +81,7 @@ export default function ImageUploader({
                 continue;
             }
 
+            // Validasi: jumlah gambar tidak boleh melebihi maxImages
             // Check max images
             if (multiple && images.length >= maxImages) {
                 setError(`Maksimal ${maxImages} gambar`);
@@ -66,6 +90,7 @@ export default function ImageUploader({
 
             try {
                 setIsUploading(true);
+                // Panggilan upload (API dari parent) -> URL gambar
                 const uploadedUrl = await onUpload(file);
 
                 if (multiple) {
@@ -89,6 +114,10 @@ export default function ImageUploader({
         }
     }, [onUpload, multiple, maxImages, maxSizeMB, accept, images, onChange]);
 
+    /**
+     * Handler tombol centang / Enter di mode URL: validasi format URL,
+     * (hanya warning jika tidak tampak seperti gambar), lalu tambahkan ke value.
+     */
     const handleUrlSubmit = useCallback(() => {
         if (!urlInput.trim()) return;
 
@@ -126,6 +155,7 @@ export default function ImageUploader({
         setUrlInput('');
     }, [urlInput, multiple, maxImages, images, onChange]);
 
+    /** Hapus gambar berdasarkan index (single: kosongkan value). */
     const handleRemoveImage = useCallback((index: number) => {
         if (multiple) {
             const newImages = images.filter((_, i) => i !== index);
@@ -135,18 +165,21 @@ export default function ImageUploader({
         }
     }, [multiple, images, onChange]);
 
+    /** Handler drag: tandai area sedang di-drag (visual highlight). */
     const handleDragOver = useCallback((e: React.DragEvent) => {
         e.preventDefault();
         e.stopPropagation();
         if (!disabled) setIsDragging(true);
     }, [disabled]);
 
+    /** Handler drag keluar: matikan highlight. */
     const handleDragLeave = useCallback((e: React.DragEvent) => {
         e.preventDefault();
         e.stopPropagation();
         setIsDragging(false);
     }, []);
 
+    /** Handler drop: ambil file yang dijatuhkan lalu proses seperti pilih file. */
     const handleDrop = useCallback((e: React.DragEvent) => {
         e.preventDefault();
         e.stopPropagation();
@@ -157,6 +190,7 @@ export default function ImageUploader({
         }
     }, [disabled, handleFileSelect]);
 
+    // Tampilkan area input hanya jika masih boleh menambah gambar
     const canAddMore = multiple ? images.length < maxImages : images.length === 0;
 
     return (

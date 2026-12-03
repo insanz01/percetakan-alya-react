@@ -1,9 +1,11 @@
+// Peran file: halaman FAQ; data dikelola admin lewat CMS.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronRight, Search, HelpCircle, MessageCircle } from 'lucide-react';
 import { useContent } from '../../hooks';
 import './FAQ.css';
 
+/** Bentuk satu item FAQ (id dibuat di komponen dari index). */
 interface FAQItem {
     id: string;
     question: string;
@@ -12,6 +14,14 @@ interface FAQItem {
 }
 
 
+/**
+ * Halaman FAQ (/faq) dengan pencarian, filter kategori, dan accordion.
+ * Props: tidak ada.
+ * State: activeCategory (tab kategori), searchQuery (kata kunci),
+ *   expandedItems (id item yang sedang terbuka). Data FAQ & kontak dari useContent.
+ * Alur: FAQ difilter berdasarkan kategori DAN kata kunci (di pertanyaan/jawaban).
+ * Dirender: hero + kotak cari, tab kategori, daftar accordion, CTA hubungi kami / WhatsApp.
+ */
 export default function FAQ() {
     const { faq: managedFaq, contact } = useContent();
     const [activeCategory, setActiveCategory] = useState('Semua');
@@ -22,6 +32,7 @@ export default function FAQ() {
     const faqData: FAQItem[] = managedFaq.map((f, i) => ({ id: `faq-${i}`, ...f }));
     const categories = ['Semua', ...Array.from(new Set(faqData.map(f => f.category)))];
 
+    /** Buka/tutup satu item: tambah/hapus id dari expandedItems. */
     const toggleItem = (id: string) => {
         setExpandedItems(prev =>
             prev.includes(id)
@@ -30,6 +41,7 @@ export default function FAQ() {
         );
     };
 
+    // Filter: cocok kategori aktif dan mengandung kata kunci (huruf besar/kecil diabaikan)
     const filteredFAQs = faqData.filter(faq => {
         const matchesCategory = activeCategory === 'Semua' || faq.category === activeCategory;
         const matchesSearch =
@@ -70,7 +82,7 @@ export default function FAQ() {
                     ))}
                 </div>
 
-                {/* FAQ List */}
+                {/* Daftar FAQ; class 'expanded' mengontrol jawaban tampil/sembunyi (CSS) */}
                 <div className="faq-list">
                     {filteredFAQs.length === 0 ? (
                         <div className="empty-state">
@@ -99,7 +111,7 @@ export default function FAQ() {
                     )}
                 </div>
 
-                {/* Contact CTA */}
+                {/* Ajakan kontak; nomor WhatsApp dibersihkan hanya digit untuk link wa.me */}
                 <div className="faq-cta">
                     <div className="cta-content">
                         <MessageCircle size={48} />

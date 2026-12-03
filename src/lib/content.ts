@@ -4,12 +4,19 @@
 // a Super Admin edits it — they double as the fallback when the API is down.
 import type { SettingsMap } from './settingService';
 
+/** Satu slide banner beranda: judul, subjudul, teks & tautan tombol (CTA = call to action), gambar. */
 export interface HeroBanner { title: string; subtitle: string; ctaText: string; ctaLink: string; image: string; }
+/** Satu keunggulan (mis. "Pengiriman Cepat") beserta deskripsinya. */
 export interface Feature { title: string; description: string; }
+/** Satu tanya-jawab FAQ, dikelompokkan per kategori. */
 export interface FaqItem { question: string; answer: string; category: string; }
+/** Satu angka statistik di halaman Tentang Kami (mis. value "10+", label "Tahun Pengalaman"). */
 export interface StatItem { value: string; label: string; }
+/** Bagian "Cerita Kami": badge, judul, gambar, dan beberapa paragraf. */
 export interface StoryContent { badge: string; title: string; image: string; paragraphs: string[]; }
+/** Satu nilai perusahaan: judul dan deskripsi. */
 export interface ValueItem { title: string; description: string; }
+/** Seluruh konten halaman Tentang Kami: judul, isi, statistik, cerita, visi, misi, dan nilai. */
 export interface AboutContent {
     title: string;
     body: string;
@@ -19,6 +26,7 @@ export interface AboutContent {
     mission: string[];
     values: ValueItem[];
 }
+/** Konten halaman Kontak: alamat, telepon, email, WhatsApp, jam buka, dan peta. */
 export interface ContactContent {
     address: string;
     phone: string;
@@ -30,8 +38,13 @@ export interface ContactContent {
     addressLines: string[];
     mapsLink: string;      // "open in Google Maps" link
 }
+/** Konten footer: deskripsi singkat dan tautan media sosial. */
 export interface FooterContent { description: string; instagram: string; facebook: string; tiktok: string; whatsapp: string; }
 
+/**
+ * Gabungan seluruh konten situs yang bisa diedit admin lewat CMS
+ * (banner, keunggulan, tentang, FAQ, kontak, footer).
+ */
 export interface SiteContent {
     hero_banners: HeroBanner[];
     features: Feature[];
@@ -42,6 +55,7 @@ export interface SiteContent {
 }
 
 // Setting key for each content field (group `content` in the backend)
+// Nama kunci pengaturan di tabel setting backend (grup 'content'); tiap kunci menyimpan satu bagian konten.
 export const CONTENT_KEYS = {
     hero_banners: 'content_hero_banners',
     features: 'content_features',
@@ -51,6 +65,10 @@ export const CONTENT_KEYS = {
     footer: 'content_footer',
 } as const;
 
+/**
+ * Nilai bawaan konten situs. Dipakai bila belum ada data di backend
+ * atau API sedang down, sehingga halaman tidak kosong.
+ */
 export const contentDefaults: SiteContent = {
     hero_banners: [
         { title: 'Cetak Berkualitas, Harga Terjangkau', subtitle: 'Solusi percetakan terpercaya untuk bisnis dan personal Anda', ctaText: 'Mulai Pesan', ctaLink: '/kategori', image: '/gambar/banner/1.jpeg' },
@@ -137,8 +155,17 @@ export const contentDefaults: SiteContent = {
 
 // Merge a settings map (from getPublicSettings / getSettingsByGroup) over the
 // defaults. Missing/invalid keys fall back so a page never renders empty.
+/**
+ * Menggabungkan pengaturan dari backend dengan nilai bawaan (contentDefaults).
+ * Tidak memanggil API; hanya mengolah data yang sudah diambil.
+ * Alur: ambil tiap kunci dari map -> jika kosong pakai default;
+ * untuk objek (about/contact/footer) digabung dangkal agar sub-field yang hilang tetap terisi.
+ * @param map peta pengaturan (kunci -> nilai) dari getPublicSettings/getSettingsByGroup; boleh null.
+ * @returns SiteContent lengkap.
+ */
 export function parseContent(map: SettingsMap | Record<string, unknown> | null | undefined): SiteContent {
     const m = (map ?? {}) as Record<string, unknown>;
+    // pick: ambil nilai berdasarkan key; jika undefined/null pakai fallback
     const pick = <T>(key: string, fallback: T): T => {
         const v = m[key];
         return v === undefined || v === null ? fallback : (v as T);

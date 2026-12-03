@@ -1,3 +1,4 @@
+// Peran file: halaman kontak; form pesan diteruskan ke WhatsApp.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -12,6 +13,15 @@ import {
 import { useContent } from '../../hooks';
 import './Contact.css';
 
+/**
+ * Halaman kontak (/kontak): info kontak, form pesan, peta, dan FAQ singkat.
+ * Props: tidak ada.
+ * State: formData (name, email, phone, subject, message), errors (pesan validasi per field).
+ *   Data kontak & FAQ dari useContent (CMS).
+ * Alur: form divalidasi -> pesan disusun jadi teks -> dibuka di WhatsApp (wa.me) di tab baru
+ *   -> form dikosongkan. Tidak ada pengiriman ke backend; email hanya divalidasi, tidak ikut dikirim.
+ * Dirender: breadcrumb, hero, kartu info, form + peta/alamat, 4 FAQ pertama.
+ */
 export default function Contact() {
     const { contact, faq } = useContent();
     const [formData, setFormData] = useState({
@@ -23,6 +33,7 @@ export default function Contact() {
     });
     const [errors, setErrors] = useState<Record<string, string>>({});
 
+    // Daftar kartu info kontak (telepon, email, WhatsApp, jam) disusun dari data CMS
     const contactInfo = [
         {
             icon: <Phone size={24} />,
@@ -55,6 +66,7 @@ export default function Contact() {
     // Show the first few managed FAQ entries on the contact page.
     const faqItems = faq.slice(0, 4);
 
+    /** Validasi form: semua field wajib, email format valid, pesan minimal 20 karakter. */
     const validateForm = (): boolean => {
         const newErrors: Record<string, string> = {};
 
@@ -86,6 +98,7 @@ export default function Contact() {
         return Object.keys(newErrors).length === 0;
     };
 
+    // Peta kode subjek (value <select>) -> label bahasa Indonesia untuk teks WhatsApp
     const subjectLabels: Record<string, string> = {
         inquiry: 'Pertanyaan Umum',
         order: 'Pertanyaan Pesanan',
@@ -94,11 +107,13 @@ export default function Contact() {
         other: 'Lainnya',
     };
 
+    /** Handler submit: validasi, susun teks, buka WhatsApp, reset form. */
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
 
         if (!validateForm()) return;
 
+        // Susun isi pesan WhatsApp
         const text = [
             `Halo, saya ${formData.name} (${formData.phone}).`,
             `Subjek: ${subjectLabels[formData.subject] ?? formData.subject}`,
@@ -106,6 +121,7 @@ export default function Contact() {
             formData.message,
         ].join('\n');
 
+        // Buka wa.me dengan teks terenkode; nomor dibersihkan hanya digit
         const phone = contact.whatsapp.replace(/[^\d]/g, '');
         window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
 
@@ -118,6 +134,7 @@ export default function Contact() {
         });
     };
 
+    /** Handler input umum: isi field sesuai atribut name & hapus error field tersebut. */
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         const { name, value } = e.target;
         setFormData(prev => ({ ...prev, [name]: value }));
@@ -177,7 +194,7 @@ export default function Contact() {
                 </div>
             </section>
 
-            {/* Contact Form & Map */}
+            {/* Form pesan (kiri) dan peta + alamat (kanan) */}
             <section className="contact-main py-16">
                 <div className="container">
                     <div className="contact-grid">
@@ -270,7 +287,7 @@ export default function Contact() {
                             </form>
                         </div>
 
-                        {/* Map & Address */}
+                        {/* Peta tampil hanya jika URL embed (contact.maps) tersedia */}
                         <div className="contact-map-section">
                             {contact.maps && (
                                 <div className="map-container">
@@ -339,6 +356,7 @@ export default function Contact() {
 
                     <div className="faq-more">
                         <p>Tidak menemukan jawaban yang Anda cari?</p>
+                        {/* Catatan: nomor WhatsApp di sini di-hardcode, tidak dari CMS */}
                         <a
                             href="https://wa.me/6281311152071?text=Halo, saya ingin bertanya tentang layanan Semanggi Print"
                             target="_blank"

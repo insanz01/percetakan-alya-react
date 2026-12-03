@@ -1,3 +1,4 @@
+// Peran file: halaman pencarian produk dengan query tersimpan di URL.
 import { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Search as SearchIcon, X, Loader2, Package, ChevronRight } from 'lucide-react';
@@ -5,12 +6,22 @@ import { useProductSearch } from '../../hooks';
 import { formatPrice } from '../../lib/utils';
 import './Search.css';
 
+/**
+ * Halaman pencarian produk (/cari?q=...).
+ * Props: tidak ada.
+ * State: query (teks input, nilai awal dari parameter URL ?q=). Data: useProductSearch(query)
+ *   -> results, isLoading, error.
+ * Alur: query disinkronkan ke URL lewat useEffect; hasil dicari di API. Tampilan bergantung
+ *   status: loading -> error -> query < 2 karakter (petunjuk) -> kosong -> daftar hasil.
+ * Dirender: kotak cari besar + hasil dalam grid kartu produk.
+ */
 export default function Search() {
     const [searchParams, setSearchParams] = useSearchParams();
     const initialQuery = searchParams.get('q') || '';
     const [query, setQuery] = useState(initialQuery);
     const { results, isLoading, error } = useProductSearch(query);
 
+    // useEffect: simpan kata kunci di URL (?q=) agar bisa di-bookmark/dibagikan
     useEffect(() => {
         if (query) {
             setSearchParams({ q: query });
@@ -19,6 +30,7 @@ export default function Search() {
         }
     }, [query, setSearchParams]);
 
+    /** Handler tombol X: kosongkan kata kunci. */
     const handleClear = () => {
         setQuery('');
     };
@@ -46,7 +58,7 @@ export default function Search() {
                     </div>
                 </div>
 
-                {/* Search Results */}
+                {/* Hasil: dirender berdasarkan status (loading/error/hint/kosong/hasil) */}
                 <div className="search-results">
                     {isLoading ? (
                         <div className="loading-state">
@@ -57,7 +69,7 @@ export default function Search() {
                         <div className="error-state">
                             <p>{error}</p>
                         </div>
-                    ) : query.length < 2 ? (
+                    ) : query.length < 2 ? ( // validasi: minimal 2 karakter
                         <div className="hint-state">
                             <SearchIcon size={64} />
                             <h3>Mulai Mencari</h3>

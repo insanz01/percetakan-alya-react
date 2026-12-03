@@ -1,3 +1,8 @@
+/**
+ * Promos.tsx
+ * Halaman admin "Manajemen Promo": daftar kode promo (kartu) dengan info diskon, masa berlaku,
+ * pemakaian, serta tombol tambah/edit/hapus (hapus lewat dialog konfirmasi).
+ */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Edit2, Trash2, Tag, Calendar, Percent, Clock, Loader2 } from 'lucide-react';
@@ -9,7 +14,7 @@ import ConfirmDialog from '../../components/ConfirmDialog';
 import type { Promo } from '../../../lib/promoService';
 import './Promos.css';
 
-// Fallback dummy promos
+// Data promo contoh (dummy): dipakai bila API tidak mengembalikan data (apiPromos kosong/null)
 const fallbackPromos: Promo[] = [
     {
         id: '1',
@@ -61,23 +66,38 @@ const fallbackPromos: Promo[] = [
     },
 ];
 
+/**
+ * Komponen halaman daftar promo.
+ * Props: tidak ada.
+ * State: deletingId (id yang sedang dihapus), promoToDelete (promo menunggu konfirmasi).
+ * Alur: usePromos() fetch -> pilih data API atau fallback -> hitung promo aktif -> render kartu.
+ * Alur hapus: klik Hapus -> ConfirmDialog -> confirmDeletePromo -> API -> refetch.
+ */
 export default function Promos() {
+    // Fetch promo dari API; refetch untuk memuat ulang setelah hapus
     const { data: apiPromos, isLoading, refetch: refetchPromos } = usePromos();
     const { addToast } = useUIStore();
     const [deletingId, setDeletingId] = useState<string | null>(null);
     const [promoToDelete, setPromoToDelete] = useState<Promo | null>(null);
 
+    // Pakai data API; jika tidak ada, pakai fallbackPromos
     const promos = useMemo(() => {
         return apiPromos || fallbackPromos;
     }, [apiPromos]);
 
+    // Hitung promo berstatus aktif untuk subjudul
     const activeCount = promos.filter(p => p.aktif).length;
 
+    /**
+     * Dijalankan saat konfirmasi hapus: panggil API hapus, tampilkan toast,
+     * muat ulang daftar, lalu tutup dialog. deletingId mencegah klik ganda.
+     */
     const confirmDeletePromo = async () => {
         if (!promoToDelete) return;
 
         setDeletingId(promoToDelete.id);
         try {
+            // Panggilan API hapus promo
             await promoService.deletePromo(promoToDelete.id);
             addToast({ type: 'success', title: 'Promo dihapus', message: promoToDelete.kode });
             refetchPromos();
@@ -93,6 +113,7 @@ export default function Promos() {
         }
     };
 
+    // Tampilan loading
     if (isLoading) {
         return (
             <div className="admin-promos">
@@ -118,7 +139,7 @@ export default function Promos() {
                 </Link>
             </div>
 
-            {/* Promos Grid */}
+            {/* Grid kartu promo: tipe, status, kode, nilai diskon, periode, pemakaian, aksi */}
             <div className="promos-grid">
                 {promos.map((promo) => (
                     <div key={promo.id} className="promo-card">
@@ -138,6 +159,7 @@ export default function Promos() {
                         </div>
 
                         <div className="promo-discount">
+                            {/* Persentase tampil "x% OFF", tipe fixed tampil nominal rupiah */}
                             {promo.tipe === 'percentage'
                                 ? `${promo.diskon}% OFF`
                                 : formatPrice(promo.diskon)
@@ -157,6 +179,7 @@ export default function Promos() {
                             </div>
                         </div>
 
+                        {/* Bar pemakaian = terpakai / batas * 100 (hanya jika ada batas) */}
                         {promo.batas_penggunaan && (
                             <div className="promo-usage-bar">
                                 <div
@@ -184,6 +207,7 @@ export default function Promos() {
                 ))}
             </div>
 
+            {/* Dialog konfirmasi hapus */}
             <ConfirmDialog
                 open={!!promoToDelete}
                 title="Hapus Promo"

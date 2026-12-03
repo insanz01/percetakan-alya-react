@@ -1,3 +1,4 @@
+// Peran file: halaman registrasi pelanggan baru dengan validasi form dan indikator kekuatan password.
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, User, Mail, Phone, Lock, ChevronRight, Loader2, CheckCircle, Printer } from 'lucide-react';
@@ -5,6 +6,7 @@ import { authService } from '../../lib/authService';
 import { useUIStore } from '../../store';
 import './Register.css';
 
+/** Data form pendaftaran (dikirim ke authService.register). */
 interface FormData {
     nama: string;
     email: string;
@@ -13,6 +15,7 @@ interface FormData {
     password_confirmation: string;
 }
 
+/** Pesan error per field (kosong = valid). */
 interface FormErrors {
     nama?: string;
     email?: string;
@@ -21,6 +24,14 @@ interface FormErrors {
     password_confirmation?: string;
 }
 
+/**
+ * Halaman pendaftaran akun (/register), tanpa Layout.
+ * Props: tidak ada.
+ * State: formData (isi form), errors, isLoading, showPassword, showConfirmPassword.
+ * Alur: validateForm -> authService.register -> toast sukses & navigate('/') atau toast error.
+ * Dirender: panel branding + form (nama, email, telepon opsional, password + indikator
+ *   kekuatan, konfirmasi password).
+ */
 export default function Register() {
     const navigate = useNavigate();
     const { addToast } = useUIStore();
@@ -36,6 +47,7 @@ export default function Register() {
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
+    /** Validasi form: nama min. 3, email format valid, telepon (opsional) 10-15 digit, password min. 6 & harus sama dengan konfirmasi. */
     const validateForm = (): boolean => {
         const newErrors: FormErrors = {};
 
@@ -71,6 +83,7 @@ export default function Register() {
         return Object.keys(newErrors).length === 0;
     };
 
+    /** Handler submit: validasi lalu kirim data pendaftaran; isLoading mencegah klik ganda. */
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
@@ -80,6 +93,7 @@ export default function Register() {
 
         setIsLoading(true);
         try {
+            // Panggilan API: POST /auth/register (token disimpan oleh authService)
             const response = await authService.register(formData);
             if (response.success) {
                 addToast({
@@ -100,6 +114,7 @@ export default function Register() {
         }
     };
 
+    /** Handler input umum: isi field sesuai atribut name, hapus error field itu. */
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
         setFormData(prev => ({ ...prev, [name]: value }));
@@ -108,6 +123,10 @@ export default function Register() {
         }
     };
 
+    /**
+     * Hitung kekuatan password (skor dari panjang, huruf besar+kecil, angka, simbol).
+     * Mengembalikan level 1-3, teks (Lemah/Sedang/Kuat), dan warna.
+     */
     const passwordStrength = (): { level: number; text: string; color: string } => {
         const password = formData.password;
         if (!password) return { level: 0, text: '', color: 'var(--text-muted)' };
@@ -129,7 +148,7 @@ export default function Register() {
     return (
         <div className="register-page">
             <div className="register-container">
-                {/* Left side - Branding */}
+                {/* Sisi kiri: branding & keunggulan (dekoratif) */}
                 <div className="register-branding">
                     <div className="branding-content">
                         <Link to="/" className="logo">
@@ -166,7 +185,7 @@ export default function Register() {
                     </div>
                 </div>
 
-                {/* Right side - Form */}
+                {/* Sisi kanan: form pendaftaran */}
                 <div className="register-form-section">
                     <div className="form-header">
                         <h2>Buat Akun Baru</h2>
@@ -228,7 +247,7 @@ export default function Register() {
                             {errors.telepon && <span className="error-message">{errors.telepon}</span>}
                         </div>
 
-                        {/* Password Field */}
+                        {/* Field password + indikator kekuatan (3 bar) */}
                         <div className={`form-group ${errors.password ? 'error' : ''}`}>
                             <label htmlFor="password">Password</label>
                             <div className="input-wrapper">

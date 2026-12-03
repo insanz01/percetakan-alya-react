@@ -1,3 +1,4 @@
+// Peran file: halaman beranda toko; konten banner/fitur dari CMS, produk dari API.
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, ArrowRight, Star, Clock, Truck, Shield, Headphones, Loader2, Flame, MessageCircle } from 'lucide-react';
@@ -6,6 +7,7 @@ import { formatPrice } from '../../lib/utils';
 import type { Product } from '../../types';
 import './Home.css';
 
+// Konstanta tampilan: gradien latar banner dan ikon keunggulan (dipakai bergilir via index)
 // Gradients/icons stay in code (presentation); text/images come from CMS content.
 const bannerGradients = [
     'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
@@ -14,6 +16,14 @@ const bannerGradients = [
 ];
 const uspIcons = [Truck, Shield, Clock, Headphones];
 
+/**
+ * Halaman beranda (/): slider hero, keunggulan, kategori, best seller, CTA.
+ * Props: tidak ada.
+ * State: currentBanner (index banner aktif). Data: useContent (banner, fitur, kontak),
+ *   useCategories (kategori aktif), useProducts (produk aktif; difilter terlaris, maks 4).
+ * Alur: slider otomatis ganti tiap 5 detik; tombol/dot mengubah currentBanner manual.
+ * Dirender: hero slider, USP, grid kategori, grid best seller (ProductCard), CTA WhatsApp.
+ */
 export default function Home() {
     const [currentBanner, setCurrentBanner] = useState(0);
 
@@ -24,8 +34,10 @@ export default function Home() {
     const { data: categories, isLoading: categoriesLoading } = useCategories({ active: true });
     const { data: allProducts, isLoading: productsLoading } = useProducts({ active: true });
 
+    // Ambil 4 produk terlaris pertama dari semua produk aktif
     const bestSellers = (allProducts || []).filter(p => p.terlaris).slice(0, 4);
 
+    // useEffect: timer auto-slide; interval dibersihkan saat unmount/jumlah banner berubah
     // Auto-slide banner (re-armed when the banner count changes)
     useEffect(() => {
         if (heroBanners.length <= 1) return;
@@ -36,17 +48,19 @@ export default function Home() {
         return () => clearInterval(timer);
     }, [heroBanners.length]);
 
+    /** Pindah ke banner berikutnya (kembali ke awal jika di akhir). */
     const nextBanner = () => {
         setCurrentBanner((prev) => (prev + 1) % heroBanners.length);
     };
 
+    /** Pindah ke banner sebelumnya (loncat ke akhir jika di awal). */
     const prevBanner = () => {
         setCurrentBanner((prev) => (prev - 1 + heroBanners.length) % heroBanners.length);
     };
 
     return (
         <div className="home">
-            {/* Hero Section */}
+            {/* Hero: tiap banner satu slide; hanya slide index == currentBanner yang 'active' */}
             <section className="hero">
                 <div className="hero-slider">
                     {heroBanners.map((banner, index) => (
@@ -95,7 +109,7 @@ export default function Home() {
                 </div>
             </section>
 
-            {/* USP Section */}
+            {/* Keunggulan toko (USP) dari CMS */}
             <section className="usp-section">
                 <div className="container">
                     <div className="usp-grid">
@@ -117,7 +131,7 @@ export default function Home() {
                 </div>
             </section>
 
-            {/* Categories Section */}
+            {/* Kategori produk: loading -> grid kartu (link ke /kategori/:slug) */}
             <section className="categories-section py-16">
                 <div className="container">
                     <div className="section-header">
@@ -161,7 +175,7 @@ export default function Home() {
                 </div>
             </section>
 
-            {/* Best Sellers Section */}
+            {/* Best seller: loading -> grid ProductCard */}
             <section className="products-section py-16">
                 <div className="container">
                     <div className="section-header">
@@ -190,7 +204,7 @@ export default function Home() {
                 </div>
             </section>
 
-            {/* CTA Section */}
+            {/* CTA: link WhatsApp memakai nomor dari CMS (hanya digit) */}
             <section className="cta-section">
                 <div className="container">
                     <div className="cta-content">
@@ -211,7 +225,13 @@ export default function Home() {
     );
 }
 
-// Product Card Component
+/**
+ * Kartu produk di beranda.
+ * Props: product (data Product). State: tidak ada.
+ * Alur: harga "mulai dari" = harga per unit tier terakhir (jumlah terbanyak = termurah),
+ *   fallback hargaDasar, lalu 0.
+ * Dirender: link ke /produk/:slug berisi gambar, badge best seller, nama, estimasi, min. order, harga.
+ */
 function ProductCard({ product }: { product: Product }) {
     const lowestPrice = product.tierJumlah?.[product.tierJumlah.length - 1]?.pricePerUnit || product.hargaDasar || 0;
 

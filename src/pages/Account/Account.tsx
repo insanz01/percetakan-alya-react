@@ -1,3 +1,9 @@
+/**
+ * Halaman Akun (layout) - /akun dan sub-rute /akun/*.
+ * Peran: membungkus semua halaman akun dengan sidebar (kartu user + menu),
+ * lalu menampilkan isi lewat <Outlet> (sub-rute) atau profil (rute /akun).
+ * Hanya bisa diakses jika sudah login (ada token), jika tidak dialihkan ke /login.
+ */
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, Outlet, useLocation } from 'react-router-dom';
 import {
@@ -15,6 +21,7 @@ import { getToken } from '../../lib/api';
 import { useUIStore } from '../../store';
 import './Account.css';
 
+// Bentuk data user dari API profil (field opsional bisa kosong).
 interface UserData {
     id: string;
     nama: string;
@@ -25,6 +32,13 @@ interface UserData {
     created_at?: string;
 }
 
+/**
+ * Komponen Account.
+ * Props: tidak ada (data diambil sendiri dari API).
+ * State: user (data profil), isLoading (status loading awal).
+ * Alur: cek token -> fetch profil -> simpan ke state -> render sidebar + konten.
+ * Dirender: spinner saat loading; sidebar + <Outlet> bila di sub-rute; sidebar + profil bila di /akun.
+ */
 export default function Account() {
     const navigate = useNavigate();
     const location = useLocation();
@@ -32,6 +46,7 @@ export default function Account() {
     const [user, setUser] = useState<UserData | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
+    // Dijalankan sekali saat mount: tanpa token -> ke login, jika ada -> ambil profil.
     useEffect(() => {
         const token = getToken();
         if (!token) {
@@ -42,6 +57,11 @@ export default function Account() {
         fetchUserData();
     }, []);
 
+    /**
+     * Mengambil profil user dari API (authService.getProfile) dan menyimpannya ke state.
+     * Jika gagal: tampilkan toast error lalu arahkan ke /login. Loading selalu dimatikan di finally.
+     * Juga dikirim ke sub-halaman lewat Outlet context sebagai refetchUser.
+     */
     const fetchUserData = async () => {
         try {
             const response = await authService.getProfile();
@@ -60,6 +80,10 @@ export default function Account() {
         }
     };
 
+    /**
+     * Handler tombol Keluar: panggil API logout, tampilkan toast, kembali ke beranda.
+     * Jika API gagal tetap diarahkan ke beranda.
+     */
     const handleLogout = async () => {
         try {
             await authService.logout();
@@ -75,6 +99,7 @@ export default function Account() {
         }
     };
 
+    // Daftar menu sidebar (path tujuan, label, ikon). exact=true: aktif hanya jika path persis sama.
     const menuItems = [
         { path: '/akun', label: 'Profil Saya', icon: User, exact: true },
         { path: '/akun/pesanan', label: 'Riwayat Pesanan', icon: ShoppingBag },
@@ -82,6 +107,7 @@ export default function Account() {
         { path: '/akun/pengaturan', label: 'Pengaturan', icon: Settings },
     ];
 
+    // Menentukan menu aktif: exact -> path harus sama persis, selain itu cukup diawali path menu.
     const isActive = (path: string, exact = false) => {
         if (exact) {
             return location.pathname === path;
@@ -89,6 +115,7 @@ export default function Account() {
         return location.pathname.startsWith(path);
     };
 
+    // Tampilan saat data user masih dimuat.
     if (isLoading) {
         return (
             <div className="account-page">
@@ -102,12 +129,15 @@ export default function Account() {
         );
     }
 
+    // Sub-rute (mis. /akun/pesanan): sidebar + konten anak lewat <Outlet>.
+    // Catatan: blok sidebar ini sama dengan blok di bawah (duplikasi JSX).
     // If we're on a sub-route, render the Outlet
     if (location.pathname !== '/akun') {
         return (
             <div className="account-page">
                 <div className="container">
                     <div className="account-layout">
+                        {/* Sidebar: kartu user (avatar/inisial nama) dan navigasi menu */}
                         {/* Sidebar */}
                         <aside className="account-sidebar">
                             <div className="user-card">
@@ -125,6 +155,7 @@ export default function Account() {
                             </div>
 
                             <nav className="account-nav">
+                                {/* Render menu dari array menuItems; kelas 'active' untuk menu yang sedang dibuka. */}
                                 {menuItems.map(item => (
                                     <Link
                                         key={item.path}
@@ -145,6 +176,7 @@ export default function Account() {
 
                         {/* Main Content */}
                         <main className="account-main">
+                            {/* Oper data user & fungsi refetch ke halaman anak (dibaca dengan useOutletContext). */}
                             <Outlet context={{ user, refetchUser: fetchUserData }} />
                         </main>
                     </div>
@@ -153,6 +185,7 @@ export default function Account() {
         );
     }
 
+    // Rute /akun persis: tampilkan sidebar + kartu profil.
     // Profile page (default /akun)
     return (
         <div className="account-page">
@@ -193,6 +226,7 @@ export default function Account() {
                         </nav>
                     </aside>
 
+                    {/* Konten profil: nama, email, telepon, tanggal bergabung */}
                     {/* Main Content - Profile */}
                     <main className="account-main">
                         <div className="profile-section">
@@ -238,6 +272,7 @@ export default function Account() {
                             </div>
                         </div>
 
+                        {/* Akses cepat: tautan pintas ke pesanan, alamat, dan katalog */}
                         {/* Quick Actions */}
                         <div className="quick-actions">
                             <h2>Akses Cepat</h2>
