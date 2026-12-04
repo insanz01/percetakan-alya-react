@@ -312,22 +312,98 @@ describe('Checkout - langkah pengiriman dan ongkir', () => {
         expect(await screen.findByText('Memuat opsi pengiriman...')).toBeInTheDocument();
     });
 
-    // BUG nyata (Checkout.tsx:~487 + efek 136-142): saat alamat diganti sesudah ongkir dipilih, selectedShipping
-    // tidak di-reset. Biaya lama (alamat sebelumnya) tetap dipakai di total dan payload walau opsi dihitung ulang.
-    it.fails('BUG: mengganti alamat setelah memilih ongkir seharusnya tidak mempertahankan ongkir alamat lama', async () => {
-        calculate.mockImplementation(async (d: { destination_city: string }) => ok({
-            shipping_options: [opsi('sm1', 'REG', d.destination_city === 'Bandung' ? 30000 : 20000)],
-            weight_grams: 800, weight_kg: 1, destination: { city: '', province: '', zone: '' },
-        }));
-        await keOngkir();
-        await pilihOngkir('REG'); // Jakarta: Rp20.000
+    // Ongkir bergantung alamat tujuan: mengganti alamat membuang pilihan lama (Jakarta) agar biayanya tidak ikut terhitung.
+    const opsiPerKota = () => calculate.mockImplementation(async (d: { destination_city: string }) => ok({
+        shipping_options: [d.destination_city === 'Bandung' ? opsi('sm-bdg', 'REG', 30000) : opsi('sm1', 'REG', 20000)],
+        weight_grams: 800, weight_kg: 1, destination: { city: '', province: '', zone: '' },
+    }));
+    const gantiAlamatKeBandung = async () => {
         await userEvent.click(screen.getByText('Alamat', { selector: '.step-label' }));
         await userEvent.click(screen.getByText('Budi'));
         await lanjut();
         await waitFor(() => expect(calculate).toHaveBeenCalledTimes(2));
         await screen.findByText('Rp 30.000');
-        // seharusnya sidebar tidak lagi memakai biaya Jakarta (di-reset atau diganti Rp30.000)
+    };
+
+    it('mengganti alamat setelah memilih ongkir membuang pilihan lama: biaya alamat lama tidak ikut total', async () => {
+        opsiPerKota();
+        await keOngkir();
+        await pilihOngkir('REG'); // Jakarta: Rp20.000
+        expect(barisSidebar()[1]).toHaveTextContent('Rp 20.000');
+
+        await gantiAlamatKeBandung();
+
         expect(barisSidebar()[1]).not.toHaveTextContent('Rp 20.000');
+        expect(totalSidebar()).toHaveTextContent('Rp 110.000'); // subtotal saja, belum ada ongkir
+        expect(document.querySelector('.shipping-card.selected')).toBeNull();
+        expect(screen.getByRole('button', { name: /Lanjutkan/ })).toBeDisabled(); // harus memilih ulang
+
+        await pilihOngkir('REG');
+        expect(barisSidebar()[1]).toHaveTextContent('Rp 30.000');
+        expect(totalSidebar()).toHaveTextContent('Rp 140.000');
+    });
+
+    it('payload pesanan memakai alamat dan opsi ongkir yang BARU, bukan id lama', async () => {
+        opsiPerKota();
+        await keOngkir();
+        await pilihOngkir('REG');
+        await gantiAlamatKeBandung();
+        await pilihOngkir('REG');
+        await lanjut();
+        await userEvent.click(screen.getByText('Bayar di Tempat'));
+        await lanjut();
+        await screen.findByRole('heading', { name: /Review Pesanan/ });
+
+        await userEvent.click(buatPesanan());
+
+        await waitFor(() => expect(createOrder).toHaveBeenCalledTimes(1));
+        expect(createOrder.mock.calls[0][0]).toMatchObject({ alamat_pengiriman_id: 'a1', metode_pengiriman_id: 'sm-bdg' });
+        expect(createOrder.mock.calls[0][0].metode_pengiriman_id).not.toBe('sm1');
+    });
+
+    it('perhitungan ongkir untuk alamat baru GAGAL: opsi alamat lama tidak tersisa untuk dipilih', async () => {
+        calculate.mockResolvedValueOnce(ok({
+            shipping_options: [opsi('sm1', 'REG', 20000)], weight_grams: 800, weight_kg: 1, destination: { city: '', province: '', zone: '' },
+        }));
+        await keOngkir();
+        await pilihOngkir('REG'); // Jakarta
+        calculate.mockRejectedValueOnce(new Error('Layanan ongkir down'));
+
+        await userEvent.click(screen.getByText('Alamat', { selector: '.step-label' }));
+        await userEvent.click(screen.getByText('Budi'));
+        await lanjut();
+        await waitFor(() => expect(calculate).toHaveBeenCalledTimes(2));
+
+        await waitFor(() => expect(addToast).toHaveBeenCalled());
+        expect(screen.queryByText('REG')).not.toBeInTheDocument(); // opsi Jakarta tidak boleh tersisa
+        expect(document.querySelector('.shipping-card')).toBeNull();
+        expect(screen.getByRole('button', { name: /Lanjutkan/ })).toBeDisabled();
+    });
+
+    it('kembali ke langkah alamat TANPA mengganti alamat mempertahankan ongkir yang sudah dipilih', async () => {
+        opsiPerKota();
+        await keOngkir();
+        await pilihOngkir('REG');
+        await userEvent.click(screen.getByText('Alamat', { selector: '.step-label' }));
+
+        await lanjut(); // alamat tidak berubah
+
+        await screen.findByText('REG');
+        expect(barisSidebar()[1]).toHaveTextContent('Rp 20.000');
+        expect(screen.getByRole('button', { name: /Lanjutkan/ })).toBeEnabled();
+    });
+
+    it('memilih ulang alamat yang SAMA tidak membuang ongkir', async () => {
+        opsiPerKota();
+        await keOngkir();
+        await pilihOngkir('REG');
+        await userEvent.click(screen.getByText('Alamat', { selector: '.step-label' }));
+        await userEvent.click(screen.getByText('Siti')); // alamat yang sama
+
+        await lanjut();
+        await screen.findByText('REG');
+
+        expect(barisSidebar()[1]).toHaveTextContent('Rp 20.000');
     });
 });
 
@@ -540,10 +616,45 @@ describe('Checkout - ringkasan dan kode promo', () => {
         expect(screen.getByPlaceholderText('Kode promo')).toBeDisabled();
     });
 
-    // Tidak ada guard: diskon melebihi subtotal + ongkir menghasilkan total negatif (Checkout.tsx:111).
-    // Validasi sebenarnya ada di backend, namun UI semestinya tidak menampilkan total minus.
-    it.fails('BUG: total tidak boleh negatif bila diskon melebihi subtotal + ongkir', async () => {
+    // Diskon dibatasi sebesar subtotal + ongkir agar total tidak pernah minus (promo nominal Rp200.000 pada pesanan Rp110.000).
+    const barisDiskon = () => barisSidebar().find((r) => /Diskon/.test(r.textContent ?? '')) as HTMLElement;
+
+    it('total tidak minus: diskon melebihi subtotal dibatasi, total Rp0', async () => {
         validateCode.mockResolvedValue(promoOk(200000));
+        await keAlamat();
+        await terapkanPromo();
+        await screen.findByText(/Promo HEMAT diterapkan/);
+
+        expect(totalSidebar()).toHaveTextContent('Rp 0');
+        expect(barisDiskon()).toHaveTextContent('Rp 110.000'); // dibatasi sebesar subtotal, bukan Rp200.000
+        expect(barisDiskon()).not.toHaveTextContent('Rp 200.000');
+    });
+
+    it('batas diskon ikut bertambah saat ongkir dipilih, total tetap Rp0 dan tidak minus', async () => {
+        validateCode.mockResolvedValue(promoOk(200000));
+        await keAlamat();
+        await terapkanPromo();
+        await screen.findByText(/Promo HEMAT diterapkan/);
+        await lanjut();
+        await screen.findByText('REG');
+        await pilihOngkir('REG'); // ongkir Rp20.000 -> subtotal + ongkir = Rp130.000
+
+        expect(barisDiskon()).toHaveTextContent('Rp 130.000');
+        expect(totalSidebar()).toHaveTextContent('Rp 0');
+    });
+
+    it('diskon di bawah batas tidak diubah (tetap persis sesuai server)', async () => {
+        validateCode.mockResolvedValue(promoOk(50000));
+        await keAlamat();
+        await terapkanPromo();
+        await screen.findByText(/Promo HEMAT diterapkan/);
+
+        expect(barisDiskon()).toHaveTextContent('Rp 50.000');
+        expect(totalSidebar()).toHaveTextContent('Rp 60.000');
+    });
+
+    it('diskon sama persis dengan subtotal + ongkir: total tepat Rp0', async () => {
+        validateCode.mockResolvedValue(promoOk(110000));
         await keAlamat();
         await terapkanPromo();
         await screen.findByText(/Promo HEMAT diterapkan/);

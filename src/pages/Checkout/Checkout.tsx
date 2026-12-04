@@ -107,7 +107,9 @@ export default function Checkout() {
         // total = subtotal + ongkir - diskon promo. (Total final tetap dihitung/divalidasi backend.)
     const subtotal = cartItems.reduce((sum, item) => sum + item.harga_total, 0);
     const shippingCost = selectedShipping?.cost || 0;
-    const discount = promoDiscount;
+    // Diskon yang ditampilkan dibatasi sebesar subtotal + ongkir, sehingga total tidak pernah minus
+    // (mis. promo nominal Rp200.000 pada pesanan Rp110.000).
+    const discount = Math.min(promoDiscount, subtotal + shippingCost);
     const total = subtotal + shippingCost - discount;
 
     // Saat halaman dibuka: ambil daftar alamat user; alamat utama (utama=true) dipilih otomatis, jika tidak ada pakai alamat pertama.
@@ -132,6 +134,13 @@ export default function Checkout() {
         fetchAddresses();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    // Ongkir bergantung pada alamat tujuan: begitu alamat diganti, pilihan & opsi lama (alamat sebelumnya) dibuang
+    // agar biaya dan id metode pengiriman lama tidak ikut terhitung/terkirim. Harus dideklarasikan SEBELUM efek pemuat ongkir.
+    useEffect(() => {
+        setSelectedShipping(null);
+        setShippingOptions([]);
+    }, [selectedAddress]);
 
     useEffect(() => {
         // Muat ulang opsi ongkir setiap alamat atau langkah berubah, tapi hanya saat berada di langkah pengiriman.
