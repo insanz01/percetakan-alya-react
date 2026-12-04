@@ -167,6 +167,8 @@ interface UIState {
 /**
  * Store UI. Semua setXxx hanya mengubah flag true/false untuk membuka/menutup komponen terkait.
  */
+let toastSeq = 0; // urutan pembuat id toast
+
 export const useUIStore = create<UIState>((set) => ({
     isMobileMenuOpen: false,
     isSearchOpen: false,
@@ -188,7 +190,8 @@ export const useUIStore = create<UIState>((set) => ({
      * Alur: tambah ke daftar -> timer menghapusnya otomatis setelah toast.duration (default 5000 ms).
      */
     addToast: (toast) => {
-        const id = `toast-${Date.now()}`;
+        // Penghitung menjamin id unik walau dua toast dibuat dalam milidetik yang sama
+        const id = `toast-${Date.now()}-${++toastSeq}`;
         set((state) => ({ toasts: [...state.toasts, { ...toast, id }] }));
 
         // Auto remove after duration

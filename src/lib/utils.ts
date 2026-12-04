@@ -76,7 +76,8 @@ export function truncate(text: string, length: number): string {
 /**
  * Generate slug from text
  * Contoh: "Kartu Nama Premium" -> "kartu-nama-premium".
- * Alur: huruf kecil -> hapus karakter khusus -> spasi jadi "-" -> rapikan "--".
+ * Alur: huruf kecil -> hapus karakter khusus -> pangkas spasi di tepi -> spasi jadi "-" -> rapikan "--"
+ * -> buang "-" di awal/akhir. (Pangkas HARUS sebelum spasi diganti "-", kalau tidak spasi tepi jadi "-".)
  * @param text teks sumber.
  * @returns slug untuk URL.
  */
@@ -84,9 +85,10 @@ export function slugify(text: string): string {
     return text
         .toLowerCase()
         .replace(/[^\w\s-]/g, '')
+        .trim()
         .replace(/\s+/g, '-')
         .replace(/--+/g, '-')
-        .trim();
+        .replace(/^-+|-+$/g, '');
 }
 
 /**

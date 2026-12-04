@@ -154,7 +154,8 @@ class ApiClient {
             headers,
         });
 
-        const data = await response.json();
+        // Body bisa bukan JSON (mis. halaman HTML 502 dari proxy): jangan sampai SyntaxError menutupi status HTTP-nya.
+        const data = await response.json().catch(() => null);
 
         if (!response.ok) {
             // 401 + ada token = token kedaluwarsa/tidak valid -> paksa logout.
@@ -162,7 +163,12 @@ class ApiClient {
             if (response.status === 401 && token) {
                 notifyUnauthorized();
             }
-            throw new ApiError(data.message || 'An error occurred', response.status, data.errors);
+            throw new ApiError(data?.message || 'An error occurred', response.status, data?.errors);
+        }
+
+        // Respons sukses wajib JSON; selain itu perlakukan sebagai error terstruktur, bukan SyntaxError mentah.
+        if (data === null) {
+            throw new ApiError('Respons server tidak valid', response.status);
         }
 
         return data;
