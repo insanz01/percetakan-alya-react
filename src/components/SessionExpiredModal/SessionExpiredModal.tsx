@@ -1,6 +1,6 @@
 // Peran file: modal pengingat sesi habis, mengarahkan pengguna login ulang.
 import { LogIn, X } from 'lucide-react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useUIStore } from '../../store';
 import './SessionExpiredModal.css';
 
@@ -8,19 +8,17 @@ import './SessionExpiredModal.css';
  * Modal "Sesi Anda Telah Berakhir". Muncul saat API membalas 401 (lihat App.tsx).
  * Props: tidak ada. State: isLoginModalOpen & setLoginModalOpen dari useUIStore.
  * Alur: jika tertutup -> null. Tombol "Login Sekarang" menutup modal lalu
- * navigasi ke /admin/login (jika sedang di area admin) atau /login.
+ * navigasi ke /login.
  * Dirender: overlay + kotak modal (klik overlay = tutup, klik isi tidak menutup).
  */
 export default function SessionExpiredModal() {
     const isOpen = useUIStore((state) => state.isLoginModalOpen);
     const close = useUIStore((state) => state.setLoginModalOpen);
     const navigate = useNavigate();
-    const location = useLocation();
 
     if (!isOpen) return null;
 
-    // Tentukan halaman login sesuai area: admin atau pelanggan
-    const loginPath = location.pathname.startsWith('/admin') ? '/admin/login' : '/login';
+    const loginPath = '/login'; // toko hanya punya login pelanggan (admin ada di aplikasi terpisah)
 
     const handleLogin = () => {
         close(false);

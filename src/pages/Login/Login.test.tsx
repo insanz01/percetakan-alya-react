@@ -91,14 +91,22 @@ describe('halaman Login', () => {
         expect(localStorage.getItem('adminLoggedIn')).toBeNull();
     });
 
-    it.each(['admin', 'super_admin'])('peran %s: tandai sesi admin dan ke /admin', async (peran) => {
-        const u = { id: 'a', peran } as unknown as User;
-        loginMock.mockImplementation(async () => { useAuthStore.setState({ user: u }); return true; });
+    it.each(['admin', 'super_admin'])('peran %s: ditolak di login toko (sesi dibatalkan, tidak ke /admin)', async (peran) => {
+        const logout = vi.fn().mockResolvedValue(undefined);
+        loginMock.mockImplementation(async () => { useAuthStore.setState({ user: { id: 'a', peran } as unknown as User, logout }); return true; });
         tampil();
         await isi('adm@x.com', 'rahasia1');
-        await waitFor(() => expect(screen.getByTestId('lokasi')).toHaveTextContent('/admin'));
-        expect(localStorage.getItem('adminLoggedIn')).toBe('true');
-        expect(JSON.parse(localStorage.getItem('adminUser') as string)).toEqual(u);
+        await waitFor(() => expect(addToast).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', message: 'Akun staf masuk melalui aplikasi admin.' })));
+        expect(logout).toHaveBeenCalled();
+        expect(screen.queryByTestId('lokasi')).toBeNull(); // tetap di halaman login (tidak dialihkan ke mana pun)
+        expect(localStorage.getItem('adminLoggedIn')).toBeNull();
+    });
+
+    it('login ditolak backend: pesan dari server ditampilkan', async () => {
+        loginMock.mockImplementation(async () => { useAuthStore.setState({ error: 'Akun staf tidak dapat masuk dari toko. Gunakan aplikasi admin.' }); return false; });
+        tampil();
+        await isi('adm@x.com', 'rahasia1');
+        await waitFor(() => expect(addToast).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', message: 'Akun staf tidak dapat masuk dari toko. Gunakan aplikasi admin.' })));
     });
 
     it('login gagal -> toast error dan tetap di halaman login', async () => {

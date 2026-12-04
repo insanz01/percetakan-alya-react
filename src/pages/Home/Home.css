@@ -322,12 +322,6 @@
     text-align: center;
 }
 
-.category-icon {
-    font-size: var(--font-size-3xl);
-    display: block;
-    margin-bottom: var(--spacing-2);
-}
-
 .category-name {
     font-size: var(--font-size-base);
     font-weight: var(--font-weight-semibold);
@@ -493,7 +487,7 @@
 
 .product-prices {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     gap: var(--spacing-2);
 }
 

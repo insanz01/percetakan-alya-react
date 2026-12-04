@@ -67,7 +67,7 @@ export const authService = {
     },
 
     /**
-     * Login user (pelanggan).
+     * Login user (pelanggan). Akun staf ditolak backend (403): staf masuk lewat aplikasi admin.
      * Endpoint: POST /auth/login
      * Alur: kirim email+password -> simpan token jika berhasil.
      * @param data email dan password.
@@ -75,21 +75,6 @@ export const authService = {
      */
     async login(data: LoginRequest): Promise<ApiResponse<AuthResponse>> {
         const response = await api.post<ApiResponse<AuthResponse>>('/auth/login', data);
-        if (response.success && response.data.token) {
-            setToken(response.data.token);
-        }
-        return response;
-    },
-
-    /**
-     * Login khusus admin.
-     * Endpoint: POST /auth/admin/login
-     * Alur sama dengan login(); token disimpan jika berhasil.
-     * @param data email dan password admin.
-     * @returns ApiResponse berisi user + token.
-     */
-    async adminLogin(data: LoginRequest): Promise<ApiResponse<AuthResponse>> {
-        const response = await api.post<ApiResponse<AuthResponse>>('/auth/admin/login', data);
         if (response.success && response.data.token) {
             setToken(response.data.token);
         }

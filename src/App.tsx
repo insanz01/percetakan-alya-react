@@ -1,4 +1,4 @@
-// Peran file: root aplikasi. Berisi daftar semua route (publik, akun, admin) dan komponen global.
+// Peran file: root aplikasi. Berisi daftar semua route (publik dan akun pelanggan) dan komponen global. Admin ada di aplikasi terpisah (percetakan-alya-admin).
 import { useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import Layout from './components/Layout';
@@ -28,21 +28,6 @@ import AddressList from './pages/Account/AddressList';
 import UserOrderDetail from './pages/Account/UserOrderDetail';
 import AccountSettings from './pages/Account/AccountSettings';
 
-// Admin imports
-import AdminLayout from './admin/components/AdminLayout';
-import AdminLogin from './admin/pages/AdminLogin';
-import Dashboard from './admin/pages/Dashboard';
-import Products from './admin/pages/Products';
-import ProductForm from './admin/pages/Products/ProductForm';
-import Categories from './admin/pages/Categories';
-import CategoryForm from './admin/pages/Categories/CategoryForm';
-import Orders from './admin/pages/Orders';
-import OrderDetail from './admin/pages/Orders/OrderDetail';
-import Customers from './admin/pages/Customers';
-import Promos from './admin/pages/Promos';
-import PromoForm from './admin/pages/Promos/PromoForm';
-import Settings from './admin/pages/Settings';
-import Content from './admin/pages/Content';
 
 /**
  * Komponen root aplikasi: mendefinisikan seluruh routing (react-router-dom v6).
@@ -52,12 +37,11 @@ import Content from './admin/pages/Content';
  * Alur:
  *  1. useEffect mendaftarkan handler "401 Unauthorized" ke lib/api.
  *  2. Router memilih route berdasarkan URL. Urutan: route auth (tanpa Layout),
- *     route admin (AdminLayout), lalu route toko publik/akun (dibungkus Layout).
+ *     lalu route toko publik/akun (dibungkus Layout).
  *  3. Toast dan SessionExpiredModal dirender global di luar Routes.
  * Catatan route yang dilindungi:
  *  - Tidak ada komponen ProtectedRoute di file ini. Perlindungan dilakukan di dalam
- *    komponen tujuan: AdminLayout (/admin/*, redirect ke /admin/login via <Navigate>)
- *    Account (/akun/*, navigate('/login') bila belum login), dan Checkout (cek user
+ *    komponen tujuan: Account (/akun/*, navigate('/login') bila belum login), dan Checkout (cek user
  *    saat membuat pesanan). Server juga tetap
  *    memvalidasi token (respons 401 memicu handler di bawah).
  * Dirender: <Router> berisi semua <Routes>, Toast, dan SessionExpiredModal.
@@ -78,26 +62,6 @@ function App() {
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
                 <Route path="/lupa-password" element={<ResetPassword />} />
-
-                {/* Route admin: /admin/login publik; /admin/* memakai AdminLayout (area terlindungi, anak route tampil lewat <Outlet/>) */}
-                <Route path="/admin/login" element={<AdminLogin />} />
-                <Route path="/admin" element={<AdminLayout />}>
-                    <Route index element={<Dashboard />} />
-                    <Route path="products" element={<Products />} />
-                    <Route path="products/new" element={<ProductForm />} />
-                    <Route path="products/:id/edit" element={<ProductForm />} />
-                    <Route path="categories" element={<Categories />} />
-                    <Route path="categories/new" element={<CategoryForm />} />
-                    <Route path="categories/:id/edit" element={<CategoryForm />} />
-                    <Route path="orders" element={<Orders />} />
-                    <Route path="orders/:id" element={<OrderDetail />} />
-                    <Route path="customers" element={<Customers />} />
-                    <Route path="promos" element={<Promos />} />
-                    <Route path="promos/new" element={<PromoForm />} />
-                    <Route path="promos/:id/edit" element={<PromoForm />} />
-                    <Route path="content" element={<Content />} />
-                    <Route path="settings" element={<Settings />} />
-                </Route>
 
                 {/* Route toko: path="*" menangkap semua URL sisanya, lalu Routes bersarang dirender di dalam Layout (header+footer) */}
                 <Route path="*" element={

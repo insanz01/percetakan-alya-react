@@ -66,7 +66,6 @@ function AllCategories() {
                                 <img src={category.gambar} alt={category.nama} />
                             </div>
                             <div className="category-list-content">
-                                <span className="category-list-icon">{category.ikon}</span>
                                 <h3>{category.nama}</h3>
                                 <p>{category.deskripsi}</p>
                                 <span className="category-list-count">{category.productCount} Produk</span>
@@ -142,7 +141,6 @@ function CategoryDetail({ slug }: { slug: string }) {
                 <div className="category-header-overlay" />
                 <div className="container">
                     <div className="category-header-content">
-                        <span className="category-header-icon">{category.ikon}</span>
                         <h1>{category.nama}</h1>
                         <p>{category.deskripsi}</p>
                         <span className="category-product-count">{category.productCount} Produk tersedia</span>
@@ -253,8 +251,10 @@ function ProductCard({ product }: { product: Product }) {
 
                 <div className="product-pricing">
                     <span className="product-price-label">Mulai dari</span>
-                    <span className="product-price">{formatPrice(lowestPrice)}</span>
-                    <span className="product-price-unit">/pcs</span>
+                    <div className="product-prices">
+                        <span className="product-price">{formatPrice(lowestPrice)}</span>
+                        <span className="product-price-unit">/pcs</span>
+                    </div>
                 </div>
             </div>
         </Link>

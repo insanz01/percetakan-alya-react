@@ -39,13 +39,6 @@ describe('SessionExpiredModal', () => {
         expect(screen.getByTestId('lokasi')).toHaveTextContent('/login');
     });
 
-    it('di area /admin menuju /admin/login', async () => {
-        useUIStore.setState({ isLoginModalOpen: true });
-        tampil('/admin/produk');
-        await userEvent.click(screen.getByRole('button', { name: 'Login Sekarang' }));
-        expect(screen.getByTestId('lokasi')).toHaveTextContent('/admin/login');
-    });
-
     it('klik overlay menutup, klik isi kotak tidak menutup', async () => {
         useUIStore.setState({ isLoginModalOpen: true });
         const { container } = tampil('/');

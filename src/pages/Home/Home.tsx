@@ -164,7 +164,6 @@ export default function Home() {
                                         <div className="category-overlay" />
                                     </div>
                                     <div className="category-content">
-                                        <span className="category-icon">{category.ikon}</span>
                                         <h3 className="category-name">{category.nama}</h3>
                                         <p className="category-count">{category.productCount} Produk</p>
                                     </div>
@@ -285,8 +284,8 @@ function ProductCard({ product }: { product: Product }) {
                     <span className="product-price-label">Mulai dari</span>
                     <div className="product-prices">
                         <span className="product-price">{formatPrice(lowestPrice)}</span>
+                        <span className="product-price-unit">/pcs</span>
                     </div>
-                    <span className="product-price-unit">/pcs</span>
                 </div>
             </div>
         </Link>

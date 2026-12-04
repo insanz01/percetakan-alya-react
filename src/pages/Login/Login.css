@@ -166,48 +166,6 @@
     color: var(--color-primary-500);
 }
 
-/* Social Login */
-.social-divider {
-    position: relative;
-    text-align: center;
-    margin: var(--spacing-6) 0;
-}
-
-.social-divider::before,
-.social-divider::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    width: calc(50% - 60px);
-    height: 1px;
-    background: var(--border-color);
-}
-
-.social-divider::before {
-    left: 0;
-}
-
-.social-divider::after {
-    right: 0;
-}
-
-.social-divider span {
-    font-size: var(--font-size-xs);
-    color: var(--text-muted);
-    background: var(--bg-primary);
-    padding: 0 var(--spacing-3);
-}
-
-.social-buttons {
-    display: flex;
-    gap: var(--spacing-3);
-}
-
-.social-btn {
-    flex: 1;
-    justify-content: center;
-}
-
 /* Auth Footer */
 .auth-footer {
     text-align: center;

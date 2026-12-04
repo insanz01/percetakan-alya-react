@@ -80,11 +80,6 @@
     flex-direction: column;
 }
 
-.category-list-icon {
-    font-size: var(--font-size-3xl);
-    margin-bottom: var(--spacing-2);
-}
-
 .category-list-content h3 {
     font-size: var(--font-size-xl);
     color: var(--text-primary);
@@ -153,12 +148,6 @@
     z-index: 1;
     text-align: center;
     color: white;
-}
-
-.category-header-icon {
-    font-size: var(--font-size-5xl);
-    display: block;
-    margin-bottom: var(--spacing-4);
 }
 
 .category-header h1 {

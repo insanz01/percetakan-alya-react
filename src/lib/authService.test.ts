@@ -16,7 +16,6 @@ beforeEach(() => Object.values(m).forEach((f) => f.mockReset()));
 describe.each([
     ['login', '/auth/login'],
     ['register', '/auth/register'],
-    ['adminLogin', '/auth/admin/login'],
 ] as const)('authService.%s', (nama, endpoint) => {
     it(`memanggil POST ${endpoint} dan menyimpan token`, async () => {
         m.post.mockResolvedValue(ok('tok-1'));

@@ -16,7 +16,8 @@ import {
     Home,
     Grid3X3,
     FileText,
-    Printer
+    Printer,
+    Tag
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useCartStore, useUIStore, useAuthStore } from '../../store';
@@ -135,7 +136,7 @@ export default function Layout({ children }: LayoutProps) {
                                                         to={`/kategori/${category.slug}`}
                                                         className="nav-dropdown-item"
                                                     >
-                                                        <span className="nav-dropdown-icon">{category.ikon || '📁'}</span>
+                                                        <span className="nav-dropdown-icon"><Tag size={16} /></span>
                                                         <div className="nav-dropdown-info">
                                                             <span className="nav-dropdown-name">{category.nama}</span>
                                                             <span className="nav-dropdown-count">{category.productCount} produk</span>
@@ -298,7 +299,7 @@ export default function Layout({ children }: LayoutProps) {
                                         to={`/kategori/${category.slug}`}
                                         className="mobile-nav-link mobile-nav-category"
                                     >
-                                        <span className="mobile-nav-category-icon">{category.ikon || '📁'}</span>
+                                        <span className="mobile-nav-category-icon"><Tag size={16} /></span>
                                         {category.nama}
                                     </Link>
                                 ))}

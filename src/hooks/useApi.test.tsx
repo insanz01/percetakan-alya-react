@@ -7,7 +7,7 @@ vi.mock('../lib/orderService', () => ({ orderService: { getOrders: vi.fn(), getM
 vi.mock('../lib/customerService', () => ({ customerService: { getCustomers: vi.fn() } }));
 vi.mock('../lib/promoService', () => ({ promoService: { getPromos: vi.fn() } }));
 
-import { useProducts, useProduct, useOrders, useProductSearch, useCategories } from './useApi';
+import { useProducts, useProduct, useProductSearch, useCategories } from './useApi';
 import { productService } from '../lib/productService';
 import { categoryService } from '../lib/categoryService';
 import { orderService } from '../lib/orderService';
@@ -96,16 +96,6 @@ describe('useCategories', () => {
         cs.getCategories.mockRejectedValueOnce(new Error('x'));
         const b = renderHook(() => useCategories());
         await waitFor(() => expect(b.result.current.error).toBe('Failed to fetch categories'));
-    });
-});
-
-describe('useOrders', () => {
-    it('memetakan meta ke {total, lastPage}', async () => {
-        os.getOrders.mockResolvedValue({ success: true, message: '', data: [{ id: 'o' }], meta: { current_page: 1, per_page: 15, total: 42, last_page: 3 } });
-        const { result } = renderHook(() => useOrders());
-        await waitFor(() => expect(result.current.isLoading).toBe(false));
-        expect(result.current.meta).toEqual({ total: 42, lastPage: 3 });
-        expect(result.current.data).toEqual([{ id: 'o' }]);
     });
 });
 
