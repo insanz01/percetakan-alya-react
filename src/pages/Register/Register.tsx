@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, User, Mail, Phone, Lock, ChevronRight, Loader2, CheckCircle, Printer } from 'lucide-react';
 import { authService } from '../../lib/authService';
-import { useUIStore } from '../../store';
+import { useAuthStore, useUIStore } from '../../store';
 import './Register.css';
 
 /** Data form pendaftaran (dikirim ke authService.register). */
@@ -96,6 +96,8 @@ export default function Register() {
             // Panggilan API: POST /auth/register (token disimpan oleh authService)
             const response = await authService.register(formData);
             if (response.success) {
+                // Pelanggan langsung dianggap masuk (token sudah disimpan): isi store agar header menampilkan akunnya
+                useAuthStore.setState({ user: response.data.user, isAuthenticated: true });
                 addToast({
                     type: 'success',
                     title: 'Registrasi Berhasil!',

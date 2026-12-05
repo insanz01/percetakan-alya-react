@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { authService } from '../../lib/authService';
 import { getToken } from '../../lib/api';
-import { useUIStore } from '../../store';
+import { useAuthStore, useUIStore } from '../../store';
 import './Account.css';
 
 // Bentuk data user dari API profil (field opsional bisa kosong).
@@ -86,7 +86,7 @@ export default function Account() {
      */
     const handleLogout = async () => {
         try {
-            await authService.logout();
+            await useAuthStore.getState().logout(); // membersihkan token SEKALIGUS status login di store
             addToast({
                 type: 'success',
                 title: 'Logged Out',

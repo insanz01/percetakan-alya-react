@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import Layout from './components/Layout';
+import RequireAuth from './components/RequireAuth/RequireAuth';
 import Toast from './components/Toast';
 import SessionExpiredModal from './components/SessionExpiredModal/SessionExpiredModal';
 import { setUnauthorizedHandler } from './lib/api';
@@ -40,8 +41,8 @@ import AccountSettings from './pages/Account/AccountSettings';
  *     lalu route toko publik/akun (dibungkus Layout).
  *  3. Toast dan SessionExpiredModal dirender global di luar Routes.
  * Catatan route yang dilindungi:
- *  - Tidak ada komponen ProtectedRoute di file ini. Perlindungan dilakukan di dalam
- *    komponen tujuan: Account (/akun/*, navigate('/login') bila belum login), dan Checkout (cek user
+ *  - Tidak ada komponen ProtectedRoute di file ini. Rute /akun/* dibungkus RequireAuth
+ *    (tanpa token -> /login); Checkout (cek user
  *    saat membuat pesanan). Server juga tetap
  *    memvalidasi token (respons 401 memicu handler di bawah).
  * Dirender: <Router> berisi semua <Routes>, Toast, dan SessionExpiredModal.
@@ -92,11 +93,11 @@ function App() {
                             <Route path="/faq" element={<FAQ />} />
 
                             {/* Akun pengguna (butuh login; dicek di dalam halamannya) */}
-                            <Route path="/akun" element={<Account />} />
-                            <Route path="/akun/pesanan" element={<OrderHistory />} />
-                            <Route path="/akun/pesanan/:id" element={<UserOrderDetail />} />
-                            <Route path="/akun/alamat" element={<AddressList />} />
-                            <Route path="/akun/pengaturan" element={<AccountSettings />} />
+                            <Route path="/akun" element={<RequireAuth><Account /></RequireAuth>} />
+                            <Route path="/akun/pesanan" element={<RequireAuth><OrderHistory /></RequireAuth>} />
+                            <Route path="/akun/pesanan/:id" element={<RequireAuth><UserOrderDetail /></RequireAuth>} />
+                            <Route path="/akun/alamat" element={<RequireAuth><AddressList /></RequireAuth>} />
+                            <Route path="/akun/pengaturan" element={<RequireAuth><AccountSettings /></RequireAuth>} />
 
                             {/* Legal */}
                             <Route path="/privacy" element={<Privacy />} />
