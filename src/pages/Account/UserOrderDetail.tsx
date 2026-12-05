@@ -83,6 +83,17 @@ const statusConfig: Record<string, { label: string; color: string; icon: React.E
     },
 };
 
+// Tahapan alur normal pesanan (urut) untuk pelacak progres; status lain (file_rejected/cancelled) tidak masuk alur.
+const STEPS: { key: string; label: string }[] = [
+    { key: 'pending_payment', label: 'Menunggu Bayar' },
+    { key: 'payment_verified', label: 'Dibayar' },
+    { key: 'file_verification', label: 'Cek File' },
+    { key: 'in_production', label: 'Produksi' },
+    { key: 'finishing', label: 'Finishing' },
+    { key: 'shipped', label: 'Dikirim' },
+    { key: 'delivered', label: 'Selesai' },
+];
+
 /**
  * Komponen UserOrderDetail.
  * Props: tidak ada (id pesanan dari URL lewat useParams).
@@ -212,6 +223,20 @@ export default function UserOrderDetail() {
                         <p>{status.description}</p>
                     </div>
                 </div>
+
+                {/* Pelacak progres: tahap yang sudah dilewati/sedang berjalan diberi tanda */}
+                {order.status !== 'cancelled' && (
+                    <ol className="progress-steps" aria-label="Progres pesanan">
+                        {STEPS.map((step, i) => {
+                            const current = STEPS.findIndex((x) => x.key === (order.status === 'file_rejected' ? 'file_verification' : order.status));
+                            const state = i < current || order.status === 'delivered' ? 'done' : i === current ? 'active' : '';
+                            return <li key={step.key} className={`progress-step ${state}`}><span className="dot" />{step.label}</li>;
+                        })}
+                    </ol>
+                )}
+                {order.nomor_resi && (
+                    <p className="tracking-info"><Truck size={16} /> {order.kurir || 'Kurir'} - No. Resi: <b>{order.nomor_resi}</b></p>
+                )}
 
                 <div className="order-content">
                     {/* Main Content */}
