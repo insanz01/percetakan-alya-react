@@ -17,10 +17,12 @@ import {
     Grid3X3,
     FileText,
     Printer,
-    Tag
+    Tag,
+    Star
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useCartStore, useUIStore, useAuthStore } from '../../store';
+import NewsletterForm from '../NewsletterForm/NewsletterForm';
 import { useCategories, useContent } from '../../hooks';
 import { formatPrice } from '../../lib/utils';
 import './Layout.css';
@@ -148,6 +150,14 @@ export default function Layout({ children }: LayoutProps) {
                                     </div>
                                 )}
                             </div>
+
+                            <Link to="/best-seller" className={`nav-link ${location.pathname === '/best-seller' ? 'active' : ''}`}>
+                                Best Seller
+                            </Link>
+
+                            <Link to="/promo" className={`nav-link ${location.pathname === '/promo' ? 'active' : ''}`}>
+                                Promo
+                            </Link>
 
                             <Link to="/tentang" className={`nav-link ${location.pathname === '/tentang' ? 'active' : ''}`}>
                                 Tentang Kami
@@ -305,6 +315,16 @@ export default function Layout({ children }: LayoutProps) {
                                 ))}
                             </div>
 
+                            <Link to="/best-seller" className="mobile-nav-link">
+                                <Star size={20} />
+                                Best Seller
+                            </Link>
+
+                            <Link to="/promo" className="mobile-nav-link">
+                                <Tag size={20} />
+                                Promo
+                            </Link>
+
                             <Link to="/tentang" className="mobile-nav-link">
                                 <FileText size={20} />
                                 Tentang Kami
@@ -355,6 +375,10 @@ export default function Layout({ children }: LayoutProps) {
                             <p className="footer-about">
                                 {footer.description}
                             </p>
+                            <div className="footer-newsletter">
+                                <h4 className="footer-title">Newsletter</h4>
+                                <NewsletterForm className="footer-newsletter-form" buttonClassName="btn btn-primary btn-sm" />
+                            </div>
                             <div className="footer-social">
                                 <a href={footer.facebook || '#'} className="social-link" aria-label="Facebook" target="_blank" rel="noopener noreferrer">
                                     <Facebook size={20} />
@@ -373,6 +397,8 @@ export default function Layout({ children }: LayoutProps) {
                             <h4 className="footer-title">Menu Cepat</h4>
                             <ul className="footer-links">
                                 <li><Link to="/">Beranda</Link></li>
+                                <li><Link to="/best-seller">Best Seller</Link></li>
+                                <li><Link to="/promo">Promo</Link></li>
                                 <li><Link to="/tentang">Tentang Kami</Link></li>
                                 <li><Link to="/kontak">Hubungi Kami</Link></li>
                                 <li><Link to="/faq">FAQ</Link></li>

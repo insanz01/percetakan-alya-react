@@ -55,7 +55,10 @@ export const contactService = {
      * @returns ApiResponse berisi id pesan.
      */
     async submit(data: ContactFormData): Promise<ApiResponse<{ id: string }>> {
-        return api.post<ApiResponse<{ id: string }>>('/contact', data);
+        // Backend memakai nama kolom bahasa Indonesia
+        return api.post<ApiResponse<{ id: string }>>('/contact', {
+            nama: data.name, email: data.email, telepon: data.phone, subjek: data.subject, pesan: data.message,
+        });
     },
 
     // ==================== ADMIN ====================

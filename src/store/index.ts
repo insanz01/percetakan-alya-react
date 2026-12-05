@@ -14,6 +14,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { CartItem, CartItemConfig, Product, Toast, User } from '../types';
+import { calculatePrice } from '../lib/pricing';
 
 // Cart Store
 /**
@@ -85,8 +86,15 @@ export const useCartStore = create<CartState>()(
                 set((state) => ({
                     items: state.items.map((item) => {
                         if (item.id === itemId) {
-                            const newTotalPrice = item.harga_satuan * quantity;
-                            return { ...item, config: { ...item.config, jumlah: quantity }, harga_total: newTotalPrice };
+                            // Harga satuan dihitung ulang dari tier jumlah (sama dengan halaman produk); produk tanpa tier memakai harga lama.
+                            const c = item.config;
+                            const harga_satuan = item.product.tierJumlah?.length
+                                ? calculatePrice(item.product, {
+                                    ukuranId: c.ukuran_id, bahanId: c.bahan_id, sisiCetakId: c.sisi_cetak_id,
+                                    finishingIds: c.finishingIds, customWidth: c.customWidth ?? 0, customHeight: c.customHeight ?? 0,
+                                }, quantity).unitPrice
+                                : item.harga_satuan;
+                            return { ...item, config: { ...c, jumlah: quantity }, harga_satuan, harga_total: harga_satuan * quantity };
                         }
                         return item;
                     }),

@@ -754,3 +754,8 @@
     border-radius: var(--radius-full);
     padding: 0 4px;
 }
+/* Formulir newsletter di footer */
+.footer-newsletter { margin-bottom: var(--spacing-4); }
+.footer-newsletter .footer-title { margin-bottom: var(--spacing-2); }
+.footer-newsletter-form { display: flex; gap: var(--spacing-2); }
+.footer-newsletter-form .input { flex: 1; min-width: 0; background: var(--color-neutral-800); border-color: var(--color-neutral-700); color: white; }

@@ -12,9 +12,9 @@ const addToast = vi.fn();
 function Lokasi() {
     return <div data-testid="lokasi">{useLocation().pathname}</div>;
 }
-function tampil() {
+function tampil(state?: object) {
     return render(
-        <MemoryRouter initialEntries={['/login']}>
+        <MemoryRouter initialEntries={[{ pathname: '/login', state }]}>
             <Routes>
                 <Route path="/login" element={<Login />} />
                 <Route path="*" element={<Lokasi />} />
@@ -115,5 +115,20 @@ describe('halaman Login', () => {
         await isi('budi@x.com', 'salahpw');
         await waitFor(() => expect(addToast).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', title: 'Login gagal' })));
         expect(screen.getByRole('heading', { name: 'Masuk ke Akun' })).toBeInTheDocument();
+    });
+
+    it('dialihkan dari halaman terlindungi: setelah login kembali ke halaman asal (/checkout)', async () => {
+        loginMock.mockResolvedValue(true);
+        tampil({ from: '/checkout' });
+        await isi('a@b.co', 'rahasia1');
+        expect(await screen.findByTestId('lokasi')).toHaveTextContent('/checkout');
+    });
+
+    it('state.from yang bukan path internal diabaikan (ke beranda)', async () => {
+        loginMock.mockResolvedValue(true);
+        tampil({ from: '//evil.example' });
+        await isi('a@b.co', 'rahasia1');
+        expect(await screen.findByTestId('lokasi')).toHaveTextContent('/');
+        expect(screen.getByTestId('lokasi').textContent).toBe('/');
     });
 });

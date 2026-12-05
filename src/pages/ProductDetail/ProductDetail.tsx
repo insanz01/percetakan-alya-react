@@ -24,6 +24,7 @@ import {
     MessageCircle
 } from 'lucide-react';
 import { useProduct, useCategories } from '../../hooks';
+import { calculatePrice } from '../../lib/pricing';
 import { formatPrice } from '../../lib/utils';
 import { fileService } from '../../lib/fileService';
 import { useCartStore, useUIStore } from '../../store';
@@ -85,69 +86,11 @@ export default function ProductDetail() {
      *   total         = harga satuan setelah diskon x quantity
      */
     const calculatedPrice = useMemo(() => {
-        // Produk tidak ada: pesan tidak ditemukan.
         if (!product) return { unitPrice: 0, totalPrice: 0, breakdown: [] as { label: string; value: number }[] };
-
-        const breakdown: { label: string; value: number }[] = [];
-
-        // Tentukan tier harga bertingkat berdasarkan jumlah; jika tidak ada yang cocok pakai tier pertama.
-        const tier = product.tierJumlah.find(t => quantity >= t.minQty && quantity <= t.maxQty);
-        const baseUnitPrice = tier?.pricePerUnit || product.tierJumlah[0].pricePerUnit;
-        breakdown.push({ label: 'Harga dasar per pcs', value: baseUnitPrice });
-
-        // Pengali ukuran dari data produk.
-        const size = product.ukuran.find(s => s.id === selectedSizeId);
-        let sizeMultiplier = size?.priceMultiplier || 1;
-
-        // Ukuran custom: pengali = luas custom / luas ukuran dasar (minimal 1, tidak boleh lebih murah dari ukuran dasar).
-        if (size?.name.toLowerCase().includes('custom') && customWidth > 0 && customHeight > 0) {
-            const baseSize = product.ukuran[0];
-            const baseArea = (baseSize?.width || 148) * (baseSize?.height || 210);
-            const customArea = customWidth * customHeight;
-            sizeMultiplier = Math.max(1, customArea / baseArea);
-        }
-
-        if (sizeMultiplier !== 1) {
-            breakdown.push({ label: `Ukuran ${size?.name} (x${sizeMultiplier.toFixed(1)})`, value: baseUnitPrice * (sizeMultiplier - 1) });
-        }
-
-        // Bahan: ditambahkan sebagai biaya tetap per pcs.
-        const material = product.bahan.find(m => m.id === selectedMaterialId);
-        const materialPrice = material?.pricePerUnit || 0;
-        breakdown.push({ label: `Bahan: ${material?.name} ${material?.weight}`, value: materialPrice });
-
-        // Sisi cetak (mis. 1 sisi/2 sisi): pengali terhadap harga dasar.
-        const printSide = product.sisiCetak.find(p => p.id === selectedPrintSideId);
-        const printSideMultiplier = printSide?.priceMultiplier || 1;
-        if (printSideMultiplier !== 1) {
-            breakdown.push({ label: `Cetak ${printSide?.name} (x${printSideMultiplier.toFixed(1)})`, value: baseUnitPrice * (printSideMultiplier - 1) });
-        }
-
-        // Finishing: jumlahkan harga semua finishing yang dipilih.
-        let finishingTotal = 0;
-        selectedFinishingIds.forEach(fId => {
-            const finishing = product.finishing.find(f => f.id === fId);
-            if (finishing) {
-                finishingTotal += finishing.price;
-                breakdown.push({ label: `Finishing: ${finishing.name}`, value: finishing.price });
-            }
-        });
-
-        // Harga satuan sebelum diskon.
-        const unitPrice = (baseUnitPrice * sizeMultiplier * printSideMultiplier) + materialPrice + finishingTotal;
-
-        let discountedUnitPrice = unitPrice;
-        // Diskon promo produk (persen) dikurangkan dari harga satuan; dicatat sebagai nilai negatif di breakdown.
-        if (product.promo && product.persenPromo) {
-            const discount = unitPrice * (product.persenPromo / 100);
-            discountedUnitPrice = unitPrice - discount;
-            breakdown.push({ label: `Diskon ${product.persenPromo}%`, value: -discount });
-        }
-
-        // Total = harga satuan akhir x jumlah.
-        const totalPrice = discountedUnitPrice * quantity;
-
-        return { unitPrice: discountedUnitPrice, totalPrice, breakdown };
+        return calculatePrice(product, {
+            ukuranId: selectedSizeId, bahanId: selectedMaterialId, sisiCetakId: selectedPrintSideId,
+            finishingIds: selectedFinishingIds, customWidth, customHeight,
+        }, quantity);
     }, [product, quantity, selectedSizeId, selectedMaterialId, selectedPrintSideId, selectedFinishingIds, customWidth, customHeight]);
 
     // Pilih/batalkan finishing: jika sudah ada di daftar dihapus, jika belum ditambahkan.

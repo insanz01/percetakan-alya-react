@@ -1,6 +1,6 @@
 // Peran file: halaman login. Form tervalidasi, login via useAuthStore, redirect berdasar peran.
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff, ArrowRight, Loader2, Printer, Sparkles, Banknote, Truck, Shield } from 'lucide-react';
 import { useAuthStore, useUIStore } from '../../store';
 import './Login.css';
@@ -15,6 +15,7 @@ import './Login.css';
  */
 export default function Login() {
     const navigate = useNavigate();
+    const location = useLocation();
     const { login, isLoading } = useAuthStore();
     const { addToast } = useUIStore();
 
@@ -67,7 +68,9 @@ export default function Login() {
                 title: 'Login berhasil',
                 message: 'Selamat datang kembali!',
             });
-            navigate('/');
+            // Kembali ke halaman yang tadi dituju (mis. /checkout) bila dialihkan dari RequireAuth; hanya path internal
+            const from = (location.state as { from?: string } | null)?.from;
+            navigate(from && from.startsWith('/') && !from.startsWith('//') ? from : '/');
         } else {
             addToast({
                 type: 'error',

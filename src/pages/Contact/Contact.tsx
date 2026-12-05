@@ -1,5 +1,7 @@
 // Peran file: halaman kontak; form pesan diteruskan ke WhatsApp.
 import { useState } from 'react';
+import { contactService } from '../../lib/contactService';
+import { useUIStore } from '../../store';
 import { Link } from 'react-router-dom';
 import {
     Phone,
@@ -32,6 +34,8 @@ export default function Contact() {
         message: '',
     });
     const [errors, setErrors] = useState<Record<string, string>>({});
+    const [isSending, setIsSending] = useState(false);
+    const addToast = useUIStore((st) => st.addToast);
 
     // Daftar kartu info kontak (telepon, email, WhatsApp, jam) disusun dari data CMS
     const contactInfo = [
@@ -107,31 +111,25 @@ export default function Contact() {
         other: 'Lainnya',
     };
 
-    /** Handler submit: validasi, susun teks, buka WhatsApp, reset form. */
-    const handleSubmit = (e: React.FormEvent) => {
+    /** Handler submit: validasi, simpan pesan ke backend (muncul di admin > Pesan Kontak), toast, reset form. */
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
         if (!validateForm()) return;
 
-        // Susun isi pesan WhatsApp
-        const text = [
-            `Halo, saya ${formData.name} (${formData.phone}).`,
-            `Subjek: ${subjectLabels[formData.subject] ?? formData.subject}`,
-            '',
-            formData.message,
-        ].join('\n');
-
-        // Buka wa.me dengan teks terenkode; nomor dibersihkan hanya digit
-        const phone = contact.whatsapp.replace(/[^\d]/g, '');
-        window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
-
-        setFormData({
-            name: '',
-            email: '',
-            phone: '',
-            subject: '',
-            message: '',
-        });
+        setIsSending(true);
+        try {
+            await contactService.submit({
+                name: formData.name.trim(), email: formData.email.trim(), phone: formData.phone.trim(),
+                subject: subjectLabels[formData.subject] ?? formData.subject, message: formData.message.trim(),
+            });
+            addToast({ type: 'success', title: 'Pesan terkirim', message: 'Terima kasih! Kami akan merespons dalam 24 jam kerja.' });
+            setFormData({ name: '', email: '', phone: '', subject: '', message: '' });
+        } catch (error) {
+            addToast({ type: 'error', title: 'Pesan gagal dikirim', message: error instanceof Error ? error.message : 'Terjadi kesalahan, silakan coba lagi' });
+        } finally {
+            setIsSending(false);
+        }
     };
 
     /** Handler input umum: isi field sesuai atribut name & hapus error field tersebut. */
@@ -280,9 +278,9 @@ export default function Contact() {
                                     {errors.message && <span className="error-message">{errors.message}</span>}
                                 </div>
 
-                                <button type="submit" className="btn btn-primary btn-lg">
+                                <button type="submit" className="btn btn-primary btn-lg" disabled={isSending}>
                                     <MessageCircle size={20} />
-                                    Kirim via WhatsApp
+                                    {isSending ? 'Mengirim...' : 'Kirim Pesan'}
                                 </button>
                             </form>
                         </div>

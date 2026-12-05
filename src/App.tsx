@@ -80,7 +80,7 @@ function App() {
 
                             {/* Cart & Checkout */}
                             <Route path="/keranjang" element={<Cart />} />
-                            <Route path="/checkout" element={<Checkout />} />
+                            <Route path="/checkout" element={<RequireAuth><Checkout /></RequireAuth>} />
 
                             {/* Search */}
                             <Route path="/cari" element={<Search />} />

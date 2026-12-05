@@ -28,6 +28,9 @@ export interface Promo {
     updated_at: string;
 }
 
+/** Promo aktif versi publik (tanpa kuota/pemakaian). */
+export type ActivePromo = Pick<Promo, 'id' | 'kode' | 'deskripsi' | 'tipe' | 'diskon' | 'min_beli' | 'maks_diskon' | 'tanggal_berakhir'>;
+
 // Promo filters
 /** Filter daftar promo: active, valid_only (hanya yang masih berlaku), search, urutan, paginasi. */
 export interface PromoFilters {
@@ -66,6 +69,14 @@ export interface PromoInput {
 // Promo Service
 export const promoService = {
     // ==================== PUBLIC ====================
+
+    /**
+     * Daftar promo yang sedang berlaku (untuk halaman Promo). Kedaluwarsa/nonaktif tidak pernah ikut.
+     * Endpoint: GET /promos/active
+     */
+    async getActive(): Promise<ApiResponse<ActivePromo[]>> {
+        return api.get<ApiResponse<ActivePromo[]>>('/promos/active');
+    },
 
     /**
      * Memvalidasi kode promo saat checkout.

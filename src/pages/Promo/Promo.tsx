@@ -1,4 +1,5 @@
-// Peran file: halaman promo; produk diskon dari API, banner/countdown masih data contoh.
+// Peran file: halaman promo; kode promo aktif, hitung mundur, dan produk diskon semuanya dari API.
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
     ChevronRight,
@@ -11,61 +12,53 @@ import {
 } from 'lucide-react';
 import { useProducts } from '../../hooks';
 import { formatPrice } from '../../lib/utils';
+import NewsletterForm from '../../components/NewsletterForm/NewsletterForm';
+import { promoService, type ActivePromo } from '../../lib/promoService';
 import type { Product } from '../../types';
 import './Promo.css';
 
+const GRADIENTS = [
+    'linear-gradient(135deg, #667eea, #764ba2)',
+    'linear-gradient(135deg, #f093fb, #f5576c)',
+    'linear-gradient(135deg, #4facfe, #00f2fe)',
+];
+
+/** Label diskon singkat untuk kartu: "30%" atau "Rp 50.000". */
+const discountLabel = (p: ActivePromo) => (p.tipe === 'percentage' ? `${Number(p.diskon)}%` : formatPrice(Number(p.diskon)));
+
+/** Sisa waktu sampai `end` dipecah ke hari/jam/menit/detik (0 bila sudah lewat). */
+function remaining(end: number, now: number) {
+    const s = Math.max(0, Math.floor((end - now) / 1000));
+    return { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600), m: Math.floor((s % 3600) / 60), s: s % 60 };
+}
+
 /**
  * Halaman promo (/promo).
- * Props: tidak ada. State: tidak ada; data produk dari useProducts (data).
- * Alur: ambil produk aktif -> saring yang promo=true. Banner kode promo dan hitung mundur
- *   adalah DATA STATIS/DUMMY (hardcode), bukan dari API.
- * Dirender: hero + countdown, kartu kode promo, grid produk diskon (PromoProductCard),
- *   info promo, dan form berlangganan (belum terhubung ke backend).
+ * Data: promo aktif dari GET /promos/active (kedaluwarsa tidak pernah dikirim server) dan produk berlabel promo.
+ * Hitung mundur berjalan sampai promo aktif yang paling cepat berakhir; disembunyikan bila tidak ada batas waktu.
  */
 export default function Promo() {
     // Panggilan API: semua produk aktif
     const { data: allProducts } = useProducts({ active: true });
+    const [promos, setPromos] = useState<ActivePromo[]>([]);
+    const [now, setNow] = useState(() => Date.now());
+
+    useEffect(() => {
+        promoService.getActive().then((res) => setPromos(res.data ?? [])).catch(() => setPromos([]));
+    }, []);
+
+    // Detak 1 detik untuk hitung mundur
+    useEffect(() => {
+        const t = setInterval(() => setNow(Date.now()), 1000);
+        return () => clearInterval(t);
+    }, []);
 
     // Hanya produk yang sedang promo
     const promoProducts = (allProducts || []).filter(p => p.promo);
 
-    // Catatan: nilai countdown di bawah tetap (tidak berjalan), hanya contoh tampilan
-    // Calculate countdown (dummy - 3 days from now)
-    const endDate = new Date();
-    endDate.setDate(endDate.getDate() + 3);
-
-    const countdownDays = 3;
-    const countdownHours = 12;
-    const countdownMinutes = 45;
-    const countdownSeconds = 30;
-
-    // Data banner kode promo (statis/hardcode untuk tampilan)
-    const promoBanners = [
-        {
-            title: 'Promo Akhir Tahun',
-            description: 'Diskon hingga 30% untuk semua produk brosur & flyer',
-            discount: '30%',
-            code: 'AKHIRTAHUN30',
-            bgColor: 'linear-gradient(135deg, #667eea, #764ba2)',
-            validUntil: '31 Desember 2024',
-        },
-        {
-            title: 'Gratis Ongkir',
-            description: 'Bebas ongkir untuk pembelian minimal Rp500.000',
-            discount: 'FREE',
-            code: 'FREEONGKIR',
-            bgColor: 'linear-gradient(135deg, #f093fb, #f5576c)',
-            validUntil: '15 Januari 2025',
-        },
-        {
-            title: 'Bonus Cetak',
-            description: 'Bonus 50 pcs untuk setiap pembelian 500 pcs kartu nama',
-            discount: '+50',
-            code: 'BONUSKARTU',
-            bgColor: 'linear-gradient(135deg, #4facfe, #00f2fe)',
-            validUntil: '20 Januari 2025',
-        },
-    ];
+    const endTimes = promos.filter(p => p.tanggal_berakhir).map(p => new Date(p.tanggal_berakhir as string).getTime()).filter(t => t > now);
+    const nearestEnd = endTimes.length ? Math.min(...endTimes) : null;
+    const left = nearestEnd ? remaining(nearestEnd, now) : null;
 
     return (
         <div className="promo-page">
@@ -92,34 +85,36 @@ export default function Promo() {
                         <h1>Promo Minggu Ini!</h1>
                         <p>Nikmati diskon spesial dan penawaran terbatas untuk berbagai produk percetakan berkualitas</p>
 
-                        {/* Countdown Timer */}
-                        <div className="countdown-container">
-                            <p className="countdown-label">
-                                <Timer size={16} />
-                                Berakhir dalam:
-                            </p>
-                            <div className="countdown-timer">
-                                <div className="countdown-item">
-                                    <span className="countdown-value">{countdownDays}</span>
-                                    <span className="countdown-unit">Hari</span>
-                                </div>
-                                <span className="countdown-separator">:</span>
-                                <div className="countdown-item">
-                                    <span className="countdown-value">{String(countdownHours).padStart(2, '0')}</span>
-                                    <span className="countdown-unit">Jam</span>
-                                </div>
-                                <span className="countdown-separator">:</span>
-                                <div className="countdown-item">
-                                    <span className="countdown-value">{String(countdownMinutes).padStart(2, '0')}</span>
-                                    <span className="countdown-unit">Menit</span>
-                                </div>
-                                <span className="countdown-separator">:</span>
-                                <div className="countdown-item">
-                                    <span className="countdown-value">{String(countdownSeconds).padStart(2, '0')}</span>
-                                    <span className="countdown-unit">Detik</span>
+                        {/* Countdown Timer: dari tanggal berakhir promo aktif terdekat */}
+                        {left && (
+                            <div className="countdown-container">
+                                <p className="countdown-label">
+                                    <Timer size={16} />
+                                    Promo terdekat berakhir dalam:
+                                </p>
+                                <div className="countdown-timer">
+                                    <div className="countdown-item">
+                                        <span className="countdown-value">{left.d}</span>
+                                        <span className="countdown-unit">Hari</span>
+                                    </div>
+                                    <span className="countdown-separator">:</span>
+                                    <div className="countdown-item">
+                                        <span className="countdown-value">{String(left.h).padStart(2, '0')}</span>
+                                        <span className="countdown-unit">Jam</span>
+                                    </div>
+                                    <span className="countdown-separator">:</span>
+                                    <div className="countdown-item">
+                                        <span className="countdown-value">{String(left.m).padStart(2, '0')}</span>
+                                        <span className="countdown-unit">Menit</span>
+                                    </div>
+                                    <span className="countdown-separator">:</span>
+                                    <div className="countdown-item">
+                                        <span className="countdown-value">{String(left.s).padStart(2, '0')}</span>
+                                        <span className="countdown-unit">Detik</span>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
+                        )}
                     </div>
                 </div>
             </section>
@@ -137,23 +132,38 @@ export default function Promo() {
                         </div>
                     </div>
 
-                    <div className="promo-banners-grid">
-                        {promoBanners.map((banner, index) => (
-                            <div key={index} className="promo-banner-card" style={{ background: banner.bgColor }}>
-                                <div className="promo-banner-content">
-                                    <span className="promo-banner-discount">{banner.discount}</span>
-                                    <h3>{banner.title}</h3>
-                                    <p>{banner.description}</p>
-                                    <div className="promo-banner-code">
-                                        <span>Kode:</span>
-                                        <strong>{banner.code}</strong>
+                    {promos.length > 0 ? (
+                        <div className="promo-banners-grid">
+                            {promos.map((promo, index) => (
+                                <div key={promo.id} className="promo-banner-card" style={{ background: GRADIENTS[index % GRADIENTS.length] }}>
+                                    <div className="promo-banner-content">
+                                        <span className="promo-banner-discount">{discountLabel(promo)}</span>
+                                        <h3>{promo.deskripsi || `Diskon ${discountLabel(promo)}`}</h3>
+                                        <p>
+                                            {Number(promo.min_beli) > 0 ? `Minimal belanja ${formatPrice(Number(promo.min_beli))}` : 'Tanpa minimal belanja'}
+                                            {promo.maks_diskon ? `, maksimal potongan ${formatPrice(Number(promo.maks_diskon))}` : ''}
+                                        </p>
+                                        <div className="promo-banner-code">
+                                            <span>Kode:</span>
+                                            <strong>{promo.kode}</strong>
+                                        </div>
+                                        <span className="promo-banner-valid">
+                                            {promo.tanggal_berakhir
+                                                ? `Berlaku s/d ${new Date(promo.tanggal_berakhir).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`
+                                                : 'Tanpa batas waktu'}
+                                        </span>
                                     </div>
-                                    <span className="promo-banner-valid">Berlaku s/d {banner.validUntil}</span>
+                                    <div className="promo-banner-pattern" />
                                 </div>
-                                <div className="promo-banner-pattern" />
-                            </div>
-                        ))}
-                    </div>
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="empty-promo">
+                            <Gift size={48} />
+                            <h3>Belum ada kode promo aktif</h3>
+                            <p>Pantau terus halaman ini untuk mendapatkan penawaran menarik!</p>
+                        </div>
+                    )}
                 </div>
             </section>
 
@@ -215,23 +225,14 @@ export default function Promo() {
                 </div>
             </section>
 
-            {/* CTA berlangganan: input email belum punya handler (hanya tampilan) */}
+            {/* CTA berlangganan: terhubung ke POST /newsletter/subscribe */}
             <section className="promo-cta-section">
                 <div className="container">
                     <div className="promo-cta">
                         <div className="promo-cta-content">
                             <h2>Tidak Ingin Ketinggalan Promo?</h2>
                             <p>Daftar sekarang dan dapatkan notifikasi promo langsung di email Anda!</p>
-                            <div className="promo-cta-form">
-                                <input
-                                    type="email"
-                                    placeholder="Masukkan email Anda"
-                                    className="input"
-                                />
-                                <button className="btn btn-accent">
-                                    Berlangganan
-                                </button>
-                            </div>
+                            <NewsletterForm className="promo-cta-form" buttonClassName="btn btn-accent" />
                             <span className="promo-cta-note">* Kami tidak akan mengirim spam</span>
                         </div>
                     </div>
