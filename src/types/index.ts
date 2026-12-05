@@ -232,6 +232,15 @@ export interface ShippingAddress {
  * subtotal + biaya_kirim - diskon = total; status = tahap pesanan; status_bayar = pending/paid/expired/refunded;
  * batas_bayar & dibayar_pada = waktu batas dan waktu pembayaran.
  */
+/** Satu entri riwayat perubahan status pesanan (dari backend). */
+export interface OrderStatusHistory {
+    id: string;
+    status: OrderStatus;
+    catatan?: string | null;
+    user_nama?: string | null;
+    created_at: string;
+}
+
 export interface Order {
     id: string;
     nomor_pesanan: string;
@@ -257,6 +266,7 @@ export interface Order {
     total: number;
     status: OrderStatus;
     status_bayar: 'pending' | 'paid' | 'expired' | 'refunded';
+    riwayat_status?: OrderStatusHistory[];
     batas_bayar?: Date;
     dibayar_pada?: Date;
     created_at: Date;

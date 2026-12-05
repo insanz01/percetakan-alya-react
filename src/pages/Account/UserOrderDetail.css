@@ -424,3 +424,5 @@
 .progress-step.done .dot, .progress-step.done::before, .progress-step.active::before { background: #16a34a; }
 .progress-step.active .dot { background: #2563eb; box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.2); }
 .tracking-info { display: flex; align-items: center; gap: 8px; margin: 0 0 var(--spacing-6); font-size: 14px; }
+
+.timeline-note { display: block; font-size: 13px; color: #4b5563; margin-top: 2px; }

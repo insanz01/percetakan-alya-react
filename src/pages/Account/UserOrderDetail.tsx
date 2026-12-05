@@ -326,20 +326,23 @@ export default function UserOrderDetail() {
                             </div>
                         </div>
 
-                        {/* Timeline: saat ini hanya menampilkan waktu pesanan dibuat */}
-                        {/* Timeline */}
+                        {/* Timeline: riwayat perubahan status dari backend (terbaru di atas); pesanan lama tanpa riwayat jatuh ke 'Pesanan Dibuat' */}
                         <div className="timeline-card">
-                            <h3><Clock size={18} /> Timeline</h3>
+                            <h3><Clock size={18} /> Riwayat Status</h3>
                             <div className="timeline">
-                                <div className="timeline-item">
-                                    <div className="timeline-dot"></div>
-                                    <div className="timeline-content">
-                                        <span className="timeline-label">Pesanan Dibuat</span>
-                                        <span className="timeline-date">
-                                            {formatDate(order.created_at?.toString() || '')}
-                                        </span>
+                                {(order.riwayat_status?.length
+                                    ? [...order.riwayat_status].reverse()
+                                    : [{ id: 'dibuat', status: 'pending_payment' as const, created_at: order.created_at, catatan: null }]
+                                ).map((h) => (
+                                    <div key={h.id} className="timeline-item">
+                                        <div className="timeline-dot"></div>
+                                        <div className="timeline-content">
+                                            <span className="timeline-label">{statusConfig[h.status]?.label ?? h.status}</span>
+                                            <span className="timeline-date">{formatDate(h.created_at?.toString() || '')}</span>
+                                            {h.catatan && <span className="timeline-note">{h.catatan}</span>}
+                                        </div>
                                     </div>
-                                </div>
+                                ))}
                             </div>
                         </div>
 
